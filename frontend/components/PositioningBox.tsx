@@ -2,9 +2,9 @@ import type { Latest, PositioningRow } from "@/lib/types";
 import BoxFrame from "./BoxFrame";
 
 function statusTone(row: PositioningRow): string {
-  if (row.status === "Extreme Watch Out") return "border-short/40 bg-short/5 text-short";
-  if (row.status === "Banks Bullish") return "border-long/30 bg-long/5 text-long";
-  if (row.status === "Banks Bearish") return "border-warn/30 bg-warn/5 text-warn";
+  if (row.status.startsWith("EXTREME")) return "border-warn/40 bg-warn/5 text-warn";
+  if (row.status === "BULLISH TREND") return "border-long/30 bg-long/5 text-long";
+  if (row.status === "BEARISH TREND") return "border-short/30 bg-short/5 text-short";
   return "border-desk-soft bg-white/[0.02] text-desk-muted";
 }
 
@@ -25,49 +25,53 @@ export default function PositioningBox({ data }: { data: Latest }) {
       subtitle={box.subtitle}
       aside={<span className="text-2xs text-desk-dim">as of {box.as_of ?? "—"}</span>}
     >
-      <div className="space-y-1">
-        {box.rows.map((row) => {
-          const long = row.long_pct ?? 0;
-          return (
-            <div key={row.market} className="rounded border border-desk-line bg-white/[0.015] px-2 py-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-2xs font-semibold text-desk-text">
-                  {row.market}
-                  <span className="ml-1 font-normal text-desk-dim">{row.label}</span>
-                </span>
-                <span className={`chip ${statusTone(row)}`}>{row.status}</span>
-              </div>
-              <div className="mt-1 flex items-center gap-2">
-                <div className="flex h-2 flex-1 overflow-hidden rounded-sm bg-desk-raised">
-                  <div
-                    className="h-full bg-long/70"
-                    style={{ width: `${Math.max(0, Math.min(100, long))}%` }}
-                  />
-                  <div className="h-full flex-1 bg-short/60" />
-                </div>
-                <span className="num w-[86px] text-right text-2xs text-desk-muted">
-                  <span className="text-long">{row.long_pct?.toFixed(0) ?? "—"}%</span>
-                  <span className="mx-1 text-desk-dim">/</span>
-                  <span className="text-short">{row.short_pct?.toFixed(0) ?? "—"}%</span>
-                </span>
-              </div>
-              <div className="num mt-0.5 flex items-center justify-between text-2xs text-desk-dim">
-                <span>long / short</span>
-                <span>
-                  net {fmtNet(row.net)}
-                  {row.net_change_wow !== null ? (
-                    <span className={row.net_change_wow >= 0 ? " text-long" : " text-short"}>
-                      {" "}
-                      ({row.net_change_wow >= 0 ? "+" : ""}
-                      {fmtNet(row.net_change_wow)} w/w)
-                    </span>
-                  ) : null}
-                </span>
-              </div>
+      <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+        {box.rows.map((row) => (
+          <div key={row.symbol} className="rounded border border-desk-line bg-white/[0.015] px-2 py-1">
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="num text-2xs font-semibold text-desk-text">
+                {row.pair}
+                {row.inverted ? <span className="ml-1 font-normal text-desk-dim">inv</span> : null}
+              </span>
+              <span className={`chip ${statusTone(row)}`}>{row.status}</span>
             </div>
-          );
-        })}
+
+            <div className="mt-1 flex items-center gap-1.5">
+              <div className="relative h-1.5 flex-1 overflow-hidden rounded-sm bg-desk-raised">
+                <div className="absolute inset-y-0 left-1/4 w-px bg-desk-soft/60" />
+                <div className="absolute inset-y-0 left-1/2 w-px bg-desk-soft/60" />
+                <div className="absolute inset-y-0 left-3/4 w-px bg-desk-soft/60" />
+                <div
+                  className={`h-full ${
+                    row.score > 0 ? "bg-long/70" : row.score < 0 ? "bg-short/70" : "bg-desk-muted/50"
+                  }`}
+                  style={{ width: `${Math.max(0, Math.min(100, row.cot_index ?? 50))}%` }}
+                />
+              </div>
+              <span className="num w-10 text-right text-2xs text-desk-text">
+                {row.cot_index === null ? "—" : `${row.cot_index.toFixed(0)}%`}
+              </span>
+            </div>
+
+            <div className="num mt-0.5 flex items-center justify-between text-2xs text-desk-dim">
+              <span>
+                {row.group ?? "LEGACY"} · {row.window_label}
+              </span>
+              <span>
+                net {fmtNet(row.net)}
+                <span className={row.score > 0 ? " text-long" : row.score < 0 ? " text-short" : ""}>
+                  {" "}
+                  ({row.score > 0 ? "+" : ""}
+                  {row.score})
+                </span>
+              </span>
+            </div>
+          </div>
+        ))}
       </div>
+      <p className="mt-1 text-2xs text-desk-dim">
+        0–20 extreme short · 21–45 bearish · 46–54 neutral · 55–79 bullish · 80–100 extreme long.
+      </p>
     </BoxFrame>
   );
 }

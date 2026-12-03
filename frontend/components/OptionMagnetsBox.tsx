@@ -15,9 +15,29 @@ import {
 
 type Draft = Record<string, { iv: string; text: string }>;
 
-function distancePips(strike: number, spot: number | null, pip: number): number | null {
-  if (spot === null || !pip) return null;
-  return Math.round((strike - spot) / pip);
+const ACTIVE_MIN = 15;
+const ACTIVE_MAX = 40;
+const WALL_B = 2.0;
+
+function tagFor(
+  strike: StrikeRow,
+  qualified: boolean,
+  expired: boolean,
+): string {
+  if (expired) return "EXPIRED";
+  if (!qualified) return "IGNORED";
+  if (strike.notional_b !== null && strike.notional_b >= WALL_B) return "GAMMA WALL";
+  const abs = Math.abs(strike.distance_pips ?? 0);
+  if (abs >= ACTIVE_MIN && abs <= ACTIVE_MAX) return "ACTIVE MAGNET";
+  return "WATCH";
+}
+
+function tagTone(tag: string): string {
+  if (tag === "ACTIVE MAGNET") return "border-info/40 bg-info/5 text-info";
+  if (tag === "GAMMA WALL") return "border-warn/40 bg-warn/5 text-warn";
+  if (tag === "EXPIRED") return "border-short/30 bg-short/5 text-short";
+  if (tag === "WATCH") return "border-desk-soft bg-white/[0.02] text-desk-muted";
+  return "border-desk-line bg-desk-raised/40 text-desk-dim";
 }
 
 export default function OptionMagnetsBox({ data }: { data: Latest }) {
@@ -25,6 +45,7 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
   const [overrides, setOverrides] = useState<ManualOverrides>({ pairs: {} });
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>({});
+  const expired = box.cut_status === "EXPIRED";
 
   useEffect(() => {
     setOverrides(loadOverrides());
@@ -35,27 +56,52 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
     () =>
       box.rows.map((row) => {
         const override = overrides.pairs[row.symbol];
-        const source: StrikeRow[] =
-          override?.strikes?.map((strike) => ({
-            strike: strike.strike,
-            notional_b: strike.notional_b,
-            distance_pips: distancePips(strike.strike, row.spot, pipOf(row.symbol)),
-          })) ?? row.strikes;
-        return { ...row, strikes: source, iv_pct: override?.iv_pct ?? row.iv_pct };
+        let strikes: StrikeRow[] = row.strikes;
+        if (override?.strikes) {
+          strikes = override.strikes.map((strike) => {
+            const distance =
+              row.spot === null ? null : Math.round((strike.strike - row.spot) / row.pip_size);
+            const abs = distance === null ? null : Math.abs(distance);
+            const sizeOk =
+              (strike.notional_b !== null && strike.notional_b >= 1) ||
+              (strike.contracts != null && strike.contracts >= 2500);
+            const qualified = Boolean(sizeOk && abs !== null && abs <= row.max_distance);
+            const item: StrikeRow = {
+              strike: strike.strike,
+              notional_b: strike.notional_b,
+              contracts: strike.contracts ?? null,
+              distance_pips: distance,
+              size_ok: sizeOk,
+              distance_ok: abs !== null && abs <= row.max_distance,
+              qualified,
+              unit: row.unit,
+            };
+            item.tag = tagFor(item, qualified, expired);
+            return item;
+          });
+        }
+        return {
+          ...row,
+          strikes,
+          magnets: strikes.filter((strike) => strike.qualified && !expired),
+          magnet_count: strikes.filter((strike) => strike.qualified && !expired).length,
+        };
       }),
-    [box.rows, overrides],
+    [box.rows, overrides, expired],
   );
-
-  function pipOf(symbol: string): number {
-    return symbol === "XAUUSD" ? 0.1 : symbol === "USDJPY" ? 0.01 : 0.0001;
-  }
 
   function startEdit() {
     const next: Draft = {};
     for (const row of rows) {
       next[row.symbol] = {
         iv: row.iv_pct === null ? "" : String(row.iv_pct),
-        text: formatStrikes(row.strikes.map((strike) => ({ strike: strike.strike, notional_b: strike.notional_b }))),
+        text: formatStrikes(
+          row.strikes.map((strike) => ({
+            strike: strike.strike,
+            notional_b: strike.notional_b,
+            contracts: strike.contracts ?? null,
+          })),
+        ),
       };
     }
     setDraft(next);
@@ -69,11 +115,8 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
       if (!entry) continue;
       const iv = entry.iv.trim() === "" ? null : Number(entry.iv);
       const strikes = parseStrikes(entry.text);
-      if ((iv === null || Number.isFinite(iv)) && strikes.length === 0 && iv === null) continue;
-      pairs[row.symbol] = {
-        iv_pct: iv !== null && Number.isFinite(iv) ? iv : null,
-        strikes,
-      };
+      if (strikes.length === 0 && iv === null) continue;
+      pairs[row.symbol] = { iv_pct: iv !== null && Number.isFinite(iv) ? iv : null, strikes };
     }
     saveOverrides({ pairs });
     setOpen(false);
@@ -84,7 +127,7 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
     setOpen(false);
   }
 
-  const totalStrikes = rows.reduce((sum, row) => sum + row.strikes.length, 0);
+  const totalMagnets = rows.reduce((sum, row) => sum + row.magnet_count, 0);
 
   return (
     <>
@@ -92,7 +135,11 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
         index={box.index}
         title={box.title}
         subtitle={box.subtitle}
-        aside={<span className="text-2xs text-desk-dim">{totalStrikes} strikes</span>}
+        aside={
+          <span className={`chip ${expired ? "border-short/30 bg-short/5 text-short" : "border-info/30 bg-info/5 text-info"}`}>
+            {box.cut_status}
+          </span>
+        }
         action={
           <button
             type="button"
@@ -103,34 +150,37 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
           </button>
         }
       >
-        <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {rows.map((row) => (
             <div key={row.symbol} className="rounded border border-desk-line bg-white/[0.015] px-2 py-1">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between gap-1">
                 <span className="num text-2xs font-semibold text-desk-text">{row.pair}</span>
                 <span className="num text-2xs text-desk-dim">
-                  spot {row.spot ?? "—"}
-                  {row.iv_pct !== null ? ` · IV ${row.iv_pct.toFixed(1)}%` : ""}
+                  {row.spot ?? "—"} · {row.magnet_count} live
                 </span>
               </div>
-              {row.strikes.length === 0 ? (
+              {row.magnets.length === 0 ? (
                 <button
                   type="button"
                   onClick={startEdit}
                   className="mt-0.5 text-left text-2xs text-desk-dim underline decoration-dotted underline-offset-2 hover:text-info"
                 >
-                  Paste today&apos;s strikes
+                  {expired ? "10:00 NY cut passed — strikes expired" : "Paste today's $1B+ strikes"}
                 </button>
               ) : (
                 <div className="mt-0.5 flex flex-wrap gap-1">
-                  {row.strikes.map((strike) => (
+                  {row.magnets.map((strike) => (
                     <span
-                      key={strike.strike}
-                      className="chip border-desk-soft bg-white/[0.02] text-desk-muted"
-                      title={strike.distance_pips === null ? "" : `${strike.distance_pips} pips from spot`}
+                      key={`${strike.strike}-${strike.tag}`}
+                      className={`chip ${tagTone(strike.tag ?? "")}`}
+                      title={`${strike.tag} · ${strike.notional_b !== null ? `$${strike.notional_b}B` : `${strike.contracts} contracts`}`}
                     >
                       <span className="num text-desk-text">{strike.strike}</span>
-                      {strike.notional_b !== null ? <span className="num">${strike.notional_b}B</span> : null}
+                      <span className="num">
+                        {strike.distance_pips === null
+                          ? ""
+                          : `${strike.distance_pips > 0 ? "+" : ""}${strike.distance_pips}${row.unit === "pts" ? "pt" : "p"}`}
+                      </span>
                     </span>
                   ))}
                 </div>
@@ -138,6 +188,9 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
             </div>
           ))}
         </div>
+        <p className="mt-1 text-2xs text-desk-dim">
+          {totalMagnets} active · $1B+ / 2,500+ contracts · within 80 pips or 1.5× range · cut 10:00 NY.
+        </p>
       </BoxFrame>
 
       {open ? (
@@ -147,8 +200,8 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
               <div>
                 <h2 className="text-sm font-semibold text-desk-text">Option magnets &amp; IV</h2>
                 <p className="mt-0.5 text-2xs text-desk-dim">
-                  One strike per line: <span className="num">1.0820 1.8</span> (strike, then $B notional). Saved in this
-                  browser only.
+                  One per line: <span className="num">1.0820 1.8</span> ($B notional) or{" "}
+                  <span className="num">1.0820 3200</span> (contracts). Saved in this browser only.
                 </p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="chip border-desk-soft text-desk-muted">
@@ -198,11 +251,7 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
               <button type="button" onClick={reset} className="chip border-desk-soft text-desk-muted">
                 Reset
               </button>
-              <button
-                type="button"
-                onClick={commit}
-                className="chip border-info/40 bg-info/5 text-info"
-              >
+              <button type="button" onClick={commit} className="chip border-info/40 bg-info/5 text-info">
                 Save
               </button>
             </div>

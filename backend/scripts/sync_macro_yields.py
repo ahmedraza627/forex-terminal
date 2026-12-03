@@ -1,10 +1,14 @@
-"""Layer 1 - Macro / rate differential sync.
+"""Layer 1 - Macro / rate sync.
 
-Pulls free daily yield proxies (FRED CSV primary, Yahoo Finance fallback) and
-derives the USD rate tailwind label consumed by the confluence engine.
+Pulls the FRED series used by the terminal:
+
+    DGS2      US 2Y nominal yield (Box 1 USD leg)
+    DFII10    US 10Y real yield (gold / silver driver)
+    DCOILWTICO / CBBTCUSD / CBETHUSD   secondary asset reference
+    RRPONTSYD / WALCL                  Fed liquidity backdrop
 
 FRED is fetched one series at a time with a plain client User-Agent: FRED's edge
-rejects browser User-Agents, so this is deliberate, not an oversight.
+rejects browser User-Agents, so this is deliberate.
 
 Usage:
     python backend/scripts/sync_macro_yields.py [--offline]
@@ -32,7 +36,6 @@ SOURCE = "macro_yields"
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
 FRED_UA = "fx-terminal/1.0"
 YAHOO_URL = "https://query2.finance.yahoo.com/v8/finance/chart/{symbol}?range=2y&interval=1d"
-FRED_SERIES = {"DGS10": "dgs10", "DGS2": "dgs2", "FEDFUNDS": "fedfunds"}
 MAX_ROWS = 500
 
 
@@ -58,13 +61,17 @@ def parse_fred_series(text: str) -> dict[str, float | None]:
 def fetch_fred(session=None) -> tuple[list[dict], str]:
     merged: dict[str, dict] = {}
     missing: list[str] = []
-    for series, key in FRED_SERIES.items():
-        text = fx_http.get_text(
-            FRED_URL.format(series=series),
-            session,
-            timeout=45,
-            headers={"User-Agent": FRED_UA},
-        )
+    for series, key in cfg.FRED_SERIES.items():
+        try:
+            text = fx_http.get_text(
+                FRED_URL.format(series=series),
+                session,
+                timeout=45,
+                headers={"User-Agent": FRED_UA},
+            )
+        except Exception as exc:  # noqa: BLE001 - optional series may not exist
+            missing.append(f"{series} ({type(exc).__name__})")
+            continue
         values = parse_fred_series(text)
         if not values:
             missing.append(series)
@@ -72,17 +79,14 @@ def fetch_fred(session=None) -> tuple[list[dict], str]:
         for obs, value in values.items():
             merged.setdefault(obs, {"date": obs})[key] = value
 
-    if not merged or not any(row.get("dgs10") is not None for row in merged.values()):
-        raise fx_http.FetchError(f"FRED returned no usable data (missing: {missing})")
-
-    rows = [
+    usable = [
         merged[obs]
         for obs in sorted(merged)
-        if merged[obs].get("dgs10") is not None
+        if merged[obs].get("dgs2") is not None or merged[obs].get("dgs10") is not None
     ]
-    if len(rows) < cfg.MACRO_LOOKBACK_ROWS:
-        raise fx_http.FetchError("FRED history too short")
-    return rows[-MAX_ROWS:], "FRED"
+    if len(usable) < cfg.MACRO_LOOKBACK_ROWS:
+        raise fx_http.FetchError(f"FRED returned too little data (missing: {missing})")
+    return usable[-MAX_ROWS:], "FRED"
 
 
 def _yahoo_chart(symbol: str, session=None) -> dict[str, float]:
@@ -103,7 +107,6 @@ def _yahoo_chart(symbol: str, session=None) -> dict[str, float]:
         value = safe_float(close)
         if value is None:
             continue
-        # Yahoo daily bars are stamped at the session open in UTC.
         out[datetime.fromtimestamp(stamp, tz=timezone.utc).date().isoformat()] = value
     return out
 
@@ -118,7 +121,6 @@ def fetch_yahoo_fallback(session=None) -> tuple[list[dict], str]:
     dates = sorted(set(tnx) & set(irx))[-MAX_ROWS:]
     if len(dates) < cfg.MACRO_LOOKBACK_ROWS:
         dates = sorted(set(tnx))[-MAX_ROWS:]
-        irx = irx or {}
 
     rows = []
     for obs in dates:
@@ -129,7 +131,6 @@ def fetch_yahoo_fallback(session=None) -> tuple[list[dict], str]:
                 "date": obs,
                 "dgs10": round(tnx[obs], 3),
                 "dgs2": round(irx[obs], 3) if obs in irx else None,
-                "fedfunds": round(irx[obs], 3) if obs in irx else None,
             }
         )
     if not rows:
@@ -142,44 +143,50 @@ def merge_rows(conn, fetched: list[dict], source: str) -> int:
     for row in fetched:
         obs = row["date"]
         base = existing.get(obs, {})
-        merged = {
-            "obs_date": obs,
-            "dgs10": row.get("dgs10") if row.get("dgs10") is not None else base.get("dgs10"),
-            "dgs2": row.get("dgs2") if row.get("dgs2") is not None else base.get("dgs2"),
-            "fedfunds": row.get("fedfunds") if row.get("fedfunds") is not None else base.get("fedfunds"),
-            "tnx": base.get("tnx"),
-            "irx": base.get("irx"),
-        }
-        if merged["dgs10"] is not None and merged["dgs2"] is not None:
+        merged = {"obs_date": obs}
+        for column in ("dgs10",) + cfg.FRED_COLUMNS + ("fedfunds",):
+            value = row.get(column)
+            merged[column] = value if value is not None else base.get(column)
+        merged["tnx"] = base.get("tnx")
+        merged["irx"] = base.get("irx")
+        if merged.get("dgs10") is not None and merged.get("dgs2") is not None:
             merged["spread_10y2y"] = round(merged["dgs10"] - merged["dgs2"], 4)
         else:
             merged["spread_10y2y"] = base.get("spread_10y2y")
         existing[obs] = {**base, **merged, "source": source}
 
+    columns = (
+        "obs_date, dgs10, dgs2, fedfunds, tnx, irx, spread_10y2y, "
+        + ", ".join(cfg.FRED_COLUMNS)
+        + ", source, updated_at"
+    )
+    placeholders = ", ".join("?" for _ in range(9 + len(cfg.FRED_COLUMNS)))
+    updates = ", ".join(
+        [f"{column}=excluded.{column}" for column in ("dgs10", "dgs2", "fedfunds", "tnx", "irx", "spread_10y2y")]
+        + [f"{column}=excluded.{column}" for column in cfg.FRED_COLUMNS]
+        + ["source=excluded.source", "updated_at=excluded.updated_at"]
+    )
+
     payload = []
     for obs in sorted(existing)[-MAX_ROWS:]:
         row = existing[obs]
-        payload.append(
-            (
-                obs,
-                row.get("dgs10"),
-                row.get("dgs2"),
-                row.get("fedfunds"),
-                row.get("tnx"),
-                row.get("irx"),
-                row.get("spread_10y2y"),
-                row.get("source") or source,
-                fx_db.utc_now_iso(),
-            )
-        )
+        values = [
+            obs,
+            row.get("dgs10"),
+            row.get("dgs2"),
+            row.get("fedfunds"),
+            row.get("tnx"),
+            row.get("irx"),
+            row.get("spread_10y2y"),
+        ]
+        values.extend(row.get(column) for column in cfg.FRED_COLUMNS)
+        values.extend([row.get("source") or source, fx_db.utc_now_iso()])
+        payload.append(tuple(values))
+
     conn.executemany(
-        """INSERT INTO macro_yields
-           (obs_date, dgs10, dgs2, fedfunds, tnx, irx, spread_10y2y, source, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(obs_date) DO UPDATE SET
-             dgs10=excluded.dgs10, dgs2=excluded.dgs2, fedfunds=excluded.fedfunds,
-             spread_10y2y=excluded.spread_10y2y, source=excluded.source,
-             updated_at=excluded.updated_at""",
+        f"""INSERT INTO macro_yields ({columns})
+            VALUES ({placeholders})
+            ON CONFLICT(obs_date) DO UPDATE SET {updates}""",
         payload,
     )
     conn.commit()
@@ -187,7 +194,7 @@ def merge_rows(conn, fetched: list[dict], source: str) -> int:
 
 
 def summarize(conn) -> dict:
-    """Latest US 2Y / 10Y levels from whatever is in SQLite."""
+    """Latest US 2Y / 10Y / real yield levels from whatever is in SQLite."""
     rows = fx_db.fetch_macro_rows(conn)
     latest = next((row for row in reversed(rows) if row.get("dgs2") is not None), {})
     return {
@@ -196,6 +203,8 @@ def summarize(conn) -> dict:
         "detail": {
             "dgs2": latest.get("dgs2"),
             "dgs10": latest.get("dgs10"),
+            "dfii10": latest.get("dfii10"),
+            "dcoilwtico": latest.get("dcoilwtico"),
             "spread_10y2y": latest.get("spread_10y2y"),
             "source": latest.get("source"),
         },
@@ -229,7 +238,7 @@ def run(allow_network: bool = True, db_path: str | None = None) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sync macro yields / rate proxies")
+    parser = argparse.ArgumentParser(description="Sync FRED macro series")
     parser.add_argument("--offline", action="store_true", help="skip network fetch")
     args = parser.parse_args()
 
@@ -238,7 +247,8 @@ def main() -> int:
     print(f"[macro] {result['status']} - {result['message']}")
     print(
         f"[macro] US 2Y={detail.get('dgs2')} 10Y={detail.get('dgs10')} "
-        f"2s10s={detail.get('spread_10y2y')} source={detail.get('source')}"
+        f"real10={detail.get('dfii10')} 2s10s={detail.get('spread_10y2y')} "
+        f"source={detail.get('source')}"
     )
     return 0 if result["status"] in ("OK", "SKIPPED") else 1
 

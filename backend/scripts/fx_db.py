@@ -80,6 +80,37 @@ CREATE INDEX IF NOT EXISTS idx_prices_symbol_date ON market_prices (symbol, obs_
 CREATE INDEX IF NOT EXISTS idx_flow_symbol_date ON futures_flow (symbol, obs_date);
 """
 
+# Columns added after the first schema version. init_db() applies them with
+# ALTER TABLE so existing databases keep their history.
+MIGRATION_COLUMNS = {
+    "macro_yields": {
+        "dfii10": "REAL",
+        "dcoilwtico": "REAL",
+        "cbbtcusd": "REAL",
+        "cbethusd": "REAL",
+        "rrpontsyd": "REAL",
+        "walcl": "REAL",
+    },
+    "cot_reports": {
+        "report_type": "TEXT",
+        "lev_long": "REAL",
+        "lev_short": "REAL",
+        "lev_net": "REAL",
+        "am_long": "REAL",
+        "am_short": "REAL",
+        "am_net": "REAL",
+        "mm_long": "REAL",
+        "mm_short": "REAL",
+        "mm_net": "REAL",
+        "group_long": "REAL",
+        "group_short": "REAL",
+        "group_net": "REAL",
+    },
+    "futures_flow": {
+        "deferred_oi": "REAL",
+    },
+}
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -93,10 +124,20 @@ def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
     return conn
 
 
+def _apply_migrations(conn: sqlite3.Connection) -> None:
+    for table, columns in MIGRATION_COLUMNS.items():
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, ddl in columns.items():
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+    conn.commit()
+
+
 def init_db(conn: sqlite3.Connection | None = None, db_path: str | Path | None = None) -> sqlite3.Connection:
     own = conn is None
     conn = conn or connect(db_path)
     conn.executescript(SCHEMA)
+    _apply_migrations(conn)
     if own:
         conn.commit()
     return conn
@@ -197,6 +238,7 @@ def upsert_futures_flow(conn: sqlite3.Connection, rows: Sequence[dict[str, Any]]
             row.get("price_chg_pct"),
             row.get("volume"),
             row.get("open_interest"),
+            row.get("deferred_oi"),
             row.get("source", "YAHOO"),
             utc_now_iso(),
         )
@@ -205,13 +247,89 @@ def upsert_futures_flow(conn: sqlite3.Connection, rows: Sequence[dict[str, Any]]
     conn.executemany(
         """INSERT INTO futures_flow
            (obs_date, symbol, price, prev_close, price_chg_pct, volume,
-            open_interest, source, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            open_interest, deferred_oi, source, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(obs_date, symbol) DO UPDATE SET
              price=excluded.price, prev_close=excluded.prev_close,
              price_chg_pct=excluded.price_chg_pct, volume=excluded.volume,
-             open_interest=excluded.open_interest, source=excluded.source,
-             updated_at=excluded.updated_at""",
+             open_interest=excluded.open_interest,
+             deferred_oi=COALESCE(excluded.deferred_oi, futures_flow.deferred_oi),
+             source=excluded.source, updated_at=excluded.updated_at""",
+        payload,
+    )
+    conn.commit()
+    return len(payload)
+
+
+COT_UPSERT_COLUMNS = (
+    "report_type",
+    "lev_long",
+    "lev_short",
+    "lev_net",
+    "am_long",
+    "am_short",
+    "am_net",
+    "mm_long",
+    "mm_short",
+    "mm_net",
+    "group_long",
+    "group_short",
+    "group_net",
+)
+
+
+def upsert_cot_rows(conn: sqlite3.Connection, rows: Sequence[dict[str, Any]]) -> int:
+    """Upsert COT rows, keeping legacy / TFF / disaggregated data side by side."""
+    if not rows:
+        return 0
+    payload = []
+    for row in rows:
+        values = [
+            row["report_date"],
+            row["market"],
+            row.get("contract_name"),
+            row.get("commercial_long"),
+            row.get("commercial_short"),
+            row.get("commercial_net"),
+            row.get("noncomm_long"),
+            row.get("noncomm_short"),
+            row.get("noncomm_net"),
+            row.get("open_interest"),
+            row.get("source", "CFTC"),
+            utc_now_iso(),
+        ]
+        values.extend(row.get(column) for column in COT_UPSERT_COLUMNS)
+        payload.append(tuple(values))
+
+    columns = (
+        "report_date, market, contract_name, commercial_long, commercial_short, "
+        "commercial_net, noncomm_long, noncomm_short, noncomm_net, open_interest, "
+        "source, updated_at, " + ", ".join(COT_UPSERT_COLUMNS)
+    )
+    placeholders = ", ".join("?" for _ in range(12 + len(COT_UPSERT_COLUMNS)))
+    updates = ",\n             ".join(
+        [
+            "contract_name=COALESCE(excluded.contract_name, cot_reports.contract_name)",
+            "commercial_long=COALESCE(excluded.commercial_long, cot_reports.commercial_long)",
+            "commercial_short=COALESCE(excluded.commercial_short, cot_reports.commercial_short)",
+            "commercial_net=COALESCE(excluded.commercial_net, cot_reports.commercial_net)",
+            "noncomm_long=COALESCE(excluded.noncomm_long, cot_reports.noncomm_long)",
+            "noncomm_short=COALESCE(excluded.noncomm_short, cot_reports.noncomm_short)",
+            "noncomm_net=COALESCE(excluded.noncomm_net, cot_reports.noncomm_net)",
+            "open_interest=COALESCE(excluded.open_interest, cot_reports.open_interest)",
+            "report_type=COALESCE(excluded.report_type, cot_reports.report_type)",
+        ]
+        + [
+            f"{column}=COALESCE(excluded.{column}, cot_reports.{column})"
+            for column in COT_UPSERT_COLUMNS
+            if column != "report_type"
+        ]
+    )
+    conn.executemany(
+        f"""INSERT INTO cot_reports ({columns})
+            VALUES ({placeholders})
+            ON CONFLICT(report_date, market) DO UPDATE SET
+             {updates}""",
         payload,
     )
     conn.commit()

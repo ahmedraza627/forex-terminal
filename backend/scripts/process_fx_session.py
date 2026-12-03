@@ -142,14 +142,17 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
     futures = fx_db.fetch_all_futures_flow(conn)
     manual = five_box.load_manual_inputs()
 
-    boxes = five_box.build_boxes(
+    report = five_box.build_report(
         us_2y=us_2y,
         manual=manual,
         spots=spots,
         cot_by_market=cot_by_market,
         futures=futures,
         price_history=prices,
+        macro_rows=macro_rows,
+        now=now_utc,
     )
+    boxes = report["boxes"]
 
     cot_as_of = boxes["positioning"].get("as_of")
     price_as_of = next((row["price_as_of"] for row in markets if row["price_as_of"]), None)
@@ -167,7 +170,7 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
             worst = "STALE"
 
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "generated_at_utc": now_utc.replace(microsecond=0).isoformat(),
         "generated_at_pkt": pkt_stamp(now_utc),
         "session_date": today.isoformat(),
@@ -177,6 +180,9 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
         "pairs": [pair["symbol"] for pair in cfg.PAIRS],
         "markets": markets,
         "boxes": boxes,
+        "verdicts": report["verdicts"],
+        "mood": report["mood"],
+        "option_cut": report["option_cut"],
         "data_status": {source["name"]: source["status"] for source in sources},
     }
 
@@ -190,6 +196,8 @@ def history_entry(snapshot: dict) -> dict:
         "freshness": snapshot["freshness"],
         "markets": snapshot["markets"],
         "boxes": snapshot["boxes"],
+        "verdicts": snapshot.get("verdicts", []),
+        "mood": snapshot.get("mood"),
     }
 
 
@@ -309,6 +317,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[session] {name:<8} {report.get('status')}: {str(report.get('message', ''))[:120]}")
     for key, box in snapshot["boxes"].items():
         print(f"[session] {box['title']:<24} {len(box['rows'])} rows | {box['subtitle']}")
+    print(f"[session] mood {snapshot['mood']['label']} (USD {snapshot['mood']['usd_score']:+.2f})")
+    for item in snapshot["verdicts"]:
+        print(f"[session] {item['pair']:<8} {item['score']:>+3} | {item['verdict']:<15} | {item['reason'][:90]}")
+    print(f"[session] option cut {snapshot['option_cut']['status']} at {snapshot['option_cut']['at_utc']}")
     print(f"[session] freshness {snapshot['freshness']['status']} · {snapshot['data_status']}")
     print(f"[session] wrote {cfg.LATEST_JSON} and {cfg.HISTORY_JSON} ({persisted['count']} sessions)")
 

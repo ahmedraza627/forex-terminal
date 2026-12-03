@@ -31,6 +31,23 @@ function sessionNow(now: Date): string {
   return "OFF-HOURS";
 }
 
+function moodTone(label: string): string {
+  if (label === "USD STRONG") return "border-info/40 bg-info/5 text-info";
+  if (label === "USD WEAK") return "border-warn/40 bg-warn/5 text-warn";
+  return "border-desk-soft bg-white/[0.02] text-desk-muted";
+}
+
+function cutLabel(cutAtUtc: string, now: Date | null): string {
+  if (!now) return "cut —";
+  const target = new Date(cutAtUtc).getTime();
+  if (Number.isNaN(target)) return "cut —";
+  const minutes = Math.round((target - now.getTime()) / 60000);
+  if (minutes <= 0) return "cut passed";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `cut ${h}h ${String(m).padStart(2, "0")}m` : `cut ${m}m`;
+}
+
 export default function TerminalHeader({ data }: { data: Latest }) {
   const [now, setNow] = useState<Date | null>(null);
 
@@ -43,6 +60,7 @@ export default function TerminalHeader({ data }: { data: Latest }) {
   const session = now ? sessionNow(now) : data.session_label;
   const fresh = data.freshness.status === "OK";
   const stale = data.freshness.sources.filter((source) => source.status !== "OK");
+  const cutPassed = data.option_cut.status === "EXPIRED";
 
   return (
     <header className="sticky top-0 z-30 border-b border-desk-line bg-desk-bg/95 backdrop-blur">
@@ -51,6 +69,11 @@ export default function TerminalHeader({ data }: { data: Latest }) {
           PURE FOREX INSTITUTIONAL TERMINAL
         </h1>
 
+        <span className={`chip ${moodTone(data.mood.label)}`} title="Average USD bias across all eight assets">
+          {data.mood.label}
+          <span className="num">{data.mood.usd_score > 0 ? "+" : ""}{data.mood.usd_score.toFixed(2)}</span>
+        </span>
+
         <span className="chip border-desk-soft text-desk-muted">
           NY <span className="num text-desk-text" suppressHydrationWarning>{now ? nyClock(now) : "—"}</span>
         </span>
@@ -58,6 +81,16 @@ export default function TerminalHeader({ data }: { data: Latest }) {
           PKT <span className="num text-desk-text" suppressHydrationWarning>{now ? pktClock(now) : data.server_clock_pkt}</span>
         </span>
         <span className={`chip ${sessionTone[session] ?? sessionTone["OFF-HOURS"]}`}>{session}</span>
+
+        <span
+          className={`chip ${
+            cutPassed ? "border-warn/30 bg-warn/5 text-warn" : "border-info/30 bg-info/5 text-info"
+          }`}
+          title={data.option_cut.label}
+        >
+          {cutPassed ? "OPTIONS EXPIRED" : "OPTIONS LIVE"}
+          <span className="num">{cutLabel(data.option_cut.at_utc, now)}</span>
+        </span>
 
         <span
           className={`chip ${

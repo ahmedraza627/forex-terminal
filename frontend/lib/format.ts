@@ -64,6 +64,26 @@ export function eventStamp(event?: EventTiming | null): string {
   return timePart ? `${day} ${monthLabel} · ${timePart} PKT` : `${day} ${monthLabel} PKT`;
 }
 
+export function verdictTone(verdict: string): string {
+  if (verdict === "STRONG BUY") return "border-long/50 bg-long/10 text-long";
+  if (verdict === "MILD BUY") return "border-long/30 bg-long/5 text-long";
+  if (verdict === "STRONG SELL") return "border-short/50 bg-short/10 text-short";
+  if (verdict === "MILD SELL") return "border-short/30 bg-short/5 text-short";
+  return "border-desk-soft bg-white/[0.02] text-desk-muted";
+}
+
+export function scoreTone(score: number): string {
+  if (score >= 4) return "text-long";
+  if (score <= -4) return "text-short";
+  return "text-desk-muted";
+}
+
+export function directionTone(direction: "up" | "down" | "flat"): string {
+  if (direction === "up") return "text-long";
+  if (direction === "down") return "text-short";
+  return "text-desk-dim";
+}
+
 export function dataStatusTone(status: string): string {
   if (status === "OK") return "text-long border-long/30 bg-long/5";
   if (status === "STALE") return "text-warn border-warn/30 bg-warn/5";

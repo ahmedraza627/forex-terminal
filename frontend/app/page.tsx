@@ -18,8 +18,7 @@ function EmptyState() {
           Generate <span className="num text-desk-text">frontend/public/data/latest.json</span> from the backend:
         </p>
         <pre className="mt-3 overflow-x-auto rounded border border-desk-line bg-desk-raised p-3 text-xs text-desk-text">
-          <code>{`cd backend
-python scripts/process_fx_session.py`}</code>
+          <code>{`cd backend\npython scripts/process_fx_session.py`}</code>
         </pre>
       </div>
     </main>

@@ -1,15 +1,17 @@
 {
-  "_note": "Trader-editable daily inputs. Update bond_yields_2y each morning (2Y government yield, percent). Option strikes are optional: paste them from Forexlive/FXStreet in the dashboard's Options editor, or add them here. Nothing here is fetched automatically; the dashboard labels every value MANUAL.",
+  "_note": "Trader-editable daily inputs. Update bond_yields_2y every morning (2Y government yield, percent). Bond history is optional but unlocks a true 5-day spread change; without it the US FRED leg drives the 5d shift. Option strikes accept 'strike notionalB' (e.g. 1.0820 1.8) or 'strike contracts' (e.g. 1.0820 3200). Nothing here is fetched automatically; every value is labelled MANUAL.",
   "as_of": "2026-12-03",
-  "expiry_label": "10:00 AM NY / Evening PKT",
+  "expiry_label": "10:00 AM NY / 8:00 PM PKT",
   "bond_yields_2y": {
-    "EUR": 2.05,
-    "GBP": 4.3,
-    "JPY": 1.05,
-    "AUD": 4.1,
-    "CAD": 3.05,
-    "CHF": 0.55
+    "DE02Y": 2.05,
+    "GB02Y": 4.3,
+    "JP02Y": 1.05,
+    "AU02Y": 4.1,
+    "CA02Y": 3.05,
+    "CH02Y": 0.55,
+    "NZ02Y": 3.1
   },
+  "bond_history": {},
   "pairs": {
     "EURUSD": { "iv_pct": null, "strikes": [] },
     "GBPUSD": { "iv_pct": null, "strikes": [] },
@@ -17,6 +19,11 @@
     "AUDUSD": { "iv_pct": null, "strikes": [] },
     "USDCAD": { "iv_pct": null, "strikes": [] },
     "USDCHF": { "iv_pct": null, "strikes": [] },
-    "XAUUSD": { "iv_pct": null, "strikes": [] }
+    "NZDUSD": { "iv_pct": null, "strikes": [] },
+    "XAUUSD": { "iv_pct": null, "strikes": [] },
+    "XAGUSD": { "iv_pct": null, "strikes": [] },
+    "CL": { "iv_pct": null, "strikes": [], "front_price": null, "forward_3m": null },
+    "BTCUSD": { "iv_pct": null, "strikes": [] },
+    "ETHUSD": { "iv_pct": null, "strikes": [] }
   }
 }

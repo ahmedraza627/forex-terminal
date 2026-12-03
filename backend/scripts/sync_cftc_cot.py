@@ -1,8 +1,15 @@
-"""Layer 2 - CFTC Commitments of Traders sync (Legacy futures report).
+"""Layer 2 - CFTC Commitments of Traders sync.
 
-Downloads the current-year Legacy futures zip from cftc.gov, extracts the
-EUR / GBP / GOLD / USD Index contracts and stores Commercial + Non-Commercial
-net positioning with week-over-week deltas.
+Downloads three free CFTC history archives per year:
+
+    deacot{year}.zip        Legacy futures (non-commercial, 52-week history)
+    fut_fin_txt_{year}.zip  Traders in Financial Futures (leveraged funds +
+                            asset managers) for FX, DXY, BTC and ETH
+    fut_disagg_txt_{year}.zip  Disaggregated (managed money) for gold, silver, oil
+
+Rows are matched on the official CFTC contract market code from
+``fx_config.COT_CODES`` first and contract name second, then stored side by
+side so the box engine can prefer group positioning and fall back to legacy.
 
 Usage:
     python backend/scripts/sync_cftc_cot.py [--offline] [--year 2026]
@@ -13,8 +20,10 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import re
 import sys
 import zipfile
+from datetime import date
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -27,7 +36,12 @@ import fx_http  # noqa: E402
 from fx_math import cot_flag, cot_index, safe_float  # noqa: E402
 
 SOURCE = "cftc_cot"
-ZIP_URL = "https://www.cftc.gov/files/dea/history/deacot{year}.zip"
+REPORT_URLS = {
+    "LEGACY": "https://www.cftc.gov/files/dea/history/deacot{year}.zip",
+    "TFF": "https://www.cftc.gov/files/dea/history/fut_fin_txt_{year}.zip",
+    "DISAGG": "https://www.cftc.gov/files/dea/history/fut_disagg_txt_{year}.zip",
+}
+REPORT_ORDER = ("LEGACY", "TFF", "DISAGG")
 
 # Canonical contract names first, then conservative prefixes. Cross-rates
 # (EURO FX/JPY XRATE), micro contracts and Coinbase gold must never match.
@@ -40,7 +54,11 @@ EXACT_CONTRACTS = {
     "SWISS FRANC - CHICAGO MERCANTILE EXCHANGE": "CHF",
     "NEW ZEALAND DOLLAR - CHICAGO MERCANTILE EXCHANGE": "NZD",
     "GOLD - COMMODITY EXCHANGE INC.": "GOLD",
+    "SILVER - COMMODITY EXCHANGE INC.": "SILVER",
+    "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE": "OIL",
     "U.S. DOLLAR INDEX - ICE FUTURES U.S.": "DXY",
+    "BITCOIN - CHICAGO MERCANTILE EXCHANGE": "BTC",
+    "ETHER - CHICAGO MERCANTILE EXCHANGE": "ETH",
 }
 
 PREFIX_MATCHERS = [
@@ -52,18 +70,18 @@ PREFIX_MATCHERS = [
     ("CHF", ("SWISS FRANC - CHICAGO",)),
     ("NZD", ("NEW ZEALAND DOLLAR - CHICAGO",)),
     ("GOLD", ("GOLD - COMMODITY EXCHANGE",)),
+    ("SILVER", ("SILVER - COMMODITY EXCHANGE",)),
+    ("OIL", ("WTI-PHYSICAL - NEW YORK", "WTI FINANCIAL - NEW YORK")),
     ("DXY", ("U.S. DOLLAR INDEX - ICE", "U.S. DOLLAR INDEX - ")),
+    ("BTC", ("BITCOIN - CHICAGO",)),
+    ("ETH", ("ETHER - CHICAGO",)),
 ]
 
 EXCLUDED_FRAGMENTS = ("XRATE", "MICRO", "COINBASE", "TROY OUNCE", "E-MINI")
 
-NUMERIC_COLUMNS = (
-    "Open Interest (All)",
-    "Noncommercial Positions-Long (All)",
-    "Noncommercial Positions-Short (All)",
-    "Commercial Positions-Long (All)",
-    "Commercial Positions-Short (All)",
-)
+
+def _norm(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
 
 
 def match_market(contract_name: str) -> str | None:
@@ -82,45 +100,164 @@ def match_market(contract_name: str) -> str | None:
     return None
 
 
-def parse_legacy_text(text: str) -> list[dict]:
-    """Parse a Legacy COT text/CSV payload into normalised weekly rows."""
+def _pick_column(columns: dict[str, str], *needles: str, exclude: tuple[str, ...] = ()) -> str | None:
+    for norm, actual in columns.items():
+        if all(needle in norm for needle in needles) and not any(bad in norm for bad in exclude):
+            return actual
+    return None
+
+
+def _column_map(fieldnames: list[str]) -> dict[str, str]:
+    return {_norm(name): name for name in fieldnames if name}
+
+
+def _parse_date(value: str) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return text
+    if re.fullmatch(r"\d{8}", text):
+        return f"{text[:4]}-{text[4:6]}-{text[6:]}"
+    if re.fullmatch(r"\d{6}", text):
+        return f"20{text[:2]}-{text[2:4]}-{text[4:]}"
+    match = re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})", text)
+    if match:
+        return f"{match.group(3)}-{match.group(1)}-{match.group(2)}"
+    return None
+
+
+def _row_date(raw: dict, date_column: str | None) -> str | None:
+    if date_column:
+        parsed = _parse_date(raw.get(date_column, ""))
+        if parsed:
+            return parsed
+    for key, value in raw.items():
+        if "date" in _norm(key) or "asof" in _norm(key):
+            parsed = _parse_date(value)
+            if parsed:
+                return parsed
+    return None
+
+
+def _num(raw: dict, column: str | None) -> float | None:
+    return safe_float(raw.get(column)) if column else None
+
+
+def _market_for(raw: dict, columns: dict[str, str], code_column: str | None) -> str | None:
+    code = (raw.get(code_column) or "").strip() if code_column else ""
+    if code:
+        try:
+            normalized = str(int(float(code))).zfill(6)
+        except ValueError:
+            normalized = code.zfill(6)
+        market = cfg.CODE_TO_MARKET.get(normalized)
+        if market:
+            return market
+    name_column = _pick_column(columns, "marketandexchangenames") or _pick_column(
+        columns, "marketandexchange"
+    )
+    return match_market(raw.get(name_column, "") if name_column else "")
+
+
+def parse_report_text(text: str, report_type: str) -> list[dict]:
+    """Parse a CFTC history CSV for one report type into normalised rows."""
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
     if not reader.fieldnames:
         return []
     fieldnames = [(name or "").strip() for name in reader.fieldnames]
     reader.fieldnames = fieldnames
+    columns = _column_map(fieldnames)
+
+    code_column = _pick_column(columns, "contractmarketcode")
+    name_column = _pick_column(columns, "marketandexchangenames") or _pick_column(
+        columns, "marketandexchange"
+    )
+    date_column = (
+        _pick_column(columns, "reportdate", "yyyymmdd")
+        or _pick_column(columns, "asofdate", "yyyymmdd")
+        or _pick_column(columns, "reportdate")
+    )
+    oi_column = _pick_column(columns, "openinterest", "all") or _pick_column(columns, "openinterestall")
+
+    lev_long = _pick_column(columns, "levmoney", "long", exclude=("spread",))
+    lev_short = _pick_column(columns, "levmoney", "short", exclude=("spread",))
+    am_long = _pick_column(columns, "assetmgr", "long", exclude=("spread",))
+    am_short = _pick_column(columns, "assetmgr", "short", exclude=("spread",))
+    mm_long = _pick_column(columns, "mmoney", "long", exclude=("spread",))
+    mm_short = _pick_column(columns, "mmoney", "short", exclude=("spread",))
+    noncomm_long = _pick_column(columns, "noncommercialpositions", "long")
+    noncomm_short = _pick_column(columns, "noncommercialpositions", "short")
+    comm_long = _pick_column(columns, "commercialpositions", "long", exclude=("noncommercial",))
+    comm_short = _pick_column(columns, "commercialpositions", "short", exclude=("noncommercial",))
 
     rows: dict[tuple[str, str], dict] = {}
     for raw in reader:
-        name = (raw.get("Market and Exchange Names") or "").strip()
-        market = match_market(name)
+        market = _market_for(raw, columns, code_column)
         if not market:
             continue
-        report_date = (raw.get("As of Date in Form YYYY-MM-DD") or "").strip()
+        report_date = _row_date(raw, date_column)
         if not report_date:
             continue
 
-        values = {col: safe_float(raw.get(col)) for col in NUMERIC_COLUMNS}
-        noncomm_long = values["Noncommercial Positions-Long (All)"] or 0.0
-        noncomm_short = values["Noncommercial Positions-Short (All)"] or 0.0
-        comm_long = values["Commercial Positions-Long (All)"] or 0.0
-        comm_short = values["Commercial Positions-Short (All)"] or 0.0
+        lev_l, lev_s = _num(raw, lev_long), _num(raw, lev_short)
+        am_l, am_s = _num(raw, am_long), _num(raw, am_short)
+        mm_l, mm_s = _num(raw, mm_long), _num(raw, mm_short)
+        nc_l, nc_s = _num(raw, noncomm_long), _num(raw, noncomm_short)
+
+        lev_net = round(lev_l - lev_s, 2) if lev_l is not None and lev_s is not None else None
+        am_net = round(am_l - am_s, 2) if am_l is not None and am_s is not None else None
+        mm_net = round(mm_l - mm_s, 2) if mm_l is not None and mm_s is not None else None
+        nc_net = round(nc_l - nc_s, 2) if nc_l is not None and nc_s is not None else None
+
+        if report_type == "TFF" and (lev_net is not None or am_net is not None):
+            group_long = (lev_l or 0.0) + (am_l or 0.0)
+            group_short = (lev_s or 0.0) + (am_s or 0.0)
+            group_net = (lev_net or 0.0) + (am_net or 0.0)
+        elif report_type == "DISAGG" and mm_net is not None:
+            group_long, group_short, group_net = mm_l, mm_s, mm_net
+        elif nc_net is not None:
+            group_long, group_short, group_net = nc_l, nc_s, nc_net
+        else:
+            group_long = group_short = group_net = None
 
         rows[(report_date, market)] = {
             "report_date": report_date,
             "market": market,
-            "contract_name": name,
-            "commercial_long": comm_long,
-            "commercial_short": comm_short,
-            "commercial_net": round(comm_long - comm_short, 2),
-            "noncomm_long": noncomm_long,
-            "noncomm_short": noncomm_short,
-            "noncomm_net": round(noncomm_long - noncomm_short, 2),
-            "open_interest": values["Open Interest (All)"] or 0.0,
+            "contract_name": (raw.get(name_column) or "").strip() if name_column else None,
+            "report_type": report_type,
+            "commercial_long": _num(raw, comm_long),
+            "commercial_short": _num(raw, comm_short),
+            "commercial_net": (
+                round((_num(raw, comm_long) or 0.0) - (_num(raw, comm_short) or 0.0), 2)
+                if comm_long and comm_short
+                else None
+            ),
+            "noncomm_long": nc_l,
+            "noncomm_short": nc_s,
+            "noncomm_net": nc_net,
+            "lev_long": lev_l,
+            "lev_short": lev_s,
+            "lev_net": lev_net,
+            "am_long": am_l,
+            "am_short": am_s,
+            "am_net": am_net,
+            "mm_long": mm_l,
+            "mm_short": mm_s,
+            "mm_net": mm_net,
+            "group_long": group_long,
+            "group_short": group_short,
+            "group_net": group_net,
+            "open_interest": _num(raw, oi_column),
             "source": SOURCE,
         }
 
     return [rows[key] for key in sorted(rows)]
+
+
+def parse_legacy_text(text: str) -> list[dict]:
+    """Legacy-report parser kept as the public compatibility entry point."""
+    return parse_report_text(text, "LEGACY")
 
 
 def parse_legacy_zip(data: bytes) -> list[dict]:
@@ -132,9 +269,27 @@ def parse_legacy_zip(data: bytes) -> list[dict]:
     return parse_legacy_text(text)
 
 
-def fetch_year(year: int, session=None) -> list[dict]:
-    data = fx_http.get_bytes(ZIP_URL.format(year=year), session, timeout=120)
-    return parse_legacy_zip(data)
+def parse_zip(data: bytes, report_type: str) -> list[dict]:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        members = [m for m in archive.namelist() if m.lower().endswith((".txt", ".csv"))]
+        if not members:
+            raise ValueError("COT archive contained no text/csv member")
+        text = archive.read(members[0]).decode("utf-8", errors="replace")
+    return parse_report_text(text, report_type)
+
+
+def fetch_year(year: int, session=None, report_type: str = "LEGACY") -> list[dict]:
+    url = REPORT_URLS[report_type].format(year=year)
+    data = fx_http.get_bytes(url, session, timeout=120)
+    return parse_zip(data, report_type)
+
+
+def _group_net(row: dict) -> float | None:
+    for key in ("group_net", "noncomm_net"):
+        value = row.get(key)
+        if value is not None:
+            return value
+    return None
 
 
 def enrich(rows: list[dict]) -> list[dict]:
@@ -146,63 +301,25 @@ def enrich(rows: list[dict]) -> list[dict]:
     enriched: list[dict] = []
     for market_rows in by_market.values():
         market_rows.sort(key=lambda r: r["report_date"])
-        history = [r["noncomm_net"] for r in market_rows]
+        history = [_group_net(r) for r in market_rows]
         prev_net = None
         for position, raw_row in enumerate(market_rows):
             row = dict(raw_row)
-            # COT index for this week uses only the trailing observations.
-            index = cot_index(history[: position + 1], row["noncomm_net"])
+            current = _group_net(row)
+            index = cot_index([v for v in history[: position + 1] if v is not None], current)
             row["net_change_wow"] = (
-                round(row["noncomm_net"] - prev_net, 2) if prev_net is not None else 0.0
+                round(current - prev_net, 2) if current is not None and prev_net is not None else 0.0
             )
             row["cot_index"] = index
-            row["extreme"] = cot_flag(index, row["noncomm_net"])
-            prev_net = row["noncomm_net"]
+            row["extreme"] = cot_flag(index, current)
+            prev_net = current
             enriched.append(row)
     enriched.sort(key=lambda r: (r["report_date"], r["market"]))
     return enriched
 
 
 def store(conn, rows: list[dict]) -> int:
-    if not rows:
-        return 0
-    payload = [
-        (
-            row["report_date"],
-            row["market"],
-            row["contract_name"],
-            row["commercial_long"],
-            row["commercial_short"],
-            row["commercial_net"],
-            row["noncomm_long"],
-            row["noncomm_short"],
-            row["noncomm_net"],
-            row["open_interest"],
-            row["source"],
-            fx_db.utc_now_iso(),
-        )
-        for row in rows
-    ]
-    conn.executemany(
-        """INSERT INTO cot_reports
-           (report_date, market, contract_name, commercial_long, commercial_short,
-            commercial_net, noncomm_long, noncomm_short, noncomm_net, open_interest,
-            source, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(report_date, market) DO UPDATE SET
-             contract_name=excluded.contract_name,
-             commercial_long=excluded.commercial_long,
-             commercial_short=excluded.commercial_short,
-             commercial_net=excluded.commercial_net,
-             noncomm_long=excluded.noncomm_long,
-             noncomm_short=excluded.noncomm_short,
-             noncomm_net=excluded.noncomm_net,
-             open_interest=excluded.open_interest,
-             updated_at=excluded.updated_at""",
-        payload,
-    )
-    conn.commit()
-    return len(payload)
+    return fx_db.upsert_cot_rows(conn, rows)
 
 
 def summarize(conn) -> dict:
@@ -210,20 +327,24 @@ def summarize(conn) -> dict:
     markets: dict[str, dict] = {}
     latest_report = None
     for market, rows in cot_by_market.items():
-        usable = [row for row in rows if row.get("noncomm_net") is not None]
+        usable = [row for row in rows if _group_net(row) is not None]
         if not usable:
             continue
         last = usable[-1]
-        longs = last.get("noncomm_long") or 0.0
-        shorts = last.get("noncomm_short") or 0.0
-        total = longs + shorts
+        series = [net for net in (_group_net(row) for row in usable[-cfg.COT_INDEX_WINDOW:]) if net is not None]
+        index = cot_index(series, _group_net(last))
+        longs = last.get("group_long")
+        shorts = last.get("group_short")
+        if longs is None and shorts is None:
+            longs, shorts = last.get("noncomm_long"), last.get("noncomm_short")
+        total = (longs or 0.0) + (shorts or 0.0)
         markets[market] = {
             "report_date": last.get("report_date"),
-            "noncomm_net": last.get("noncomm_net"),
-            "net_change_wow": last.get("net_change_wow"),
-            "cot_index": last.get("cot_index"),
-            "extreme": last.get("extreme"),
-            "long_pct": round(longs / total * 100.0, 1) if total else None,
+            "report_type": last.get("report_type"),
+            "net": _group_net(last),
+            "cot_index": index,
+            "extreme": cot_flag(index, _group_net(last)),
+            "long_pct": round((longs or 0.0) / total * 100.0, 1) if total else None,
         }
         if last.get("report_date") and (
             latest_report is None or last["report_date"] > latest_report
@@ -237,26 +358,28 @@ def run(allow_network: bool = True, db_path: str | None = None, year: int | None
     status, message = "SKIPPED", "network disabled"
     if allow_network:
         session = fx_http.build_session()
-        year = year or __import__("datetime").date.today().year
-        rows: dict[tuple[str, str], dict] = {}
+        year = year or date.today().year
+        stored = 0
         errors: list[str] = []
-        loaded_years: list[int] = []
-        # Current + previous year so the 52-week COT index always has a full window.
-        for candidate in (year, year - 1):
-            try:
-                fetched = fetch_year(candidate, session)
-                if fetched:
-                    loaded_years.append(candidate)
-                    for row in fetched:
-                        rows[(row["report_date"], row["market"])] = row
-            except Exception as exc:  # noqa: BLE001 - one year failing is tolerable
-                errors.append(f"{candidate}: {type(exc).__name__}: {exc}")
+        loaded: list[str] = []
 
-        if rows:
-            enriched = enrich(list(rows.values()))
-            count = store(conn, enriched)
+        for report_type in REPORT_ORDER:
+            report_rows: dict[tuple[str, str], dict] = {}
+            for candidate in (year, year - 1):
+                try:
+                    fetched = fetch_year(candidate, session, report_type)
+                    if fetched:
+                        loaded.append(f"{report_type}:{candidate}")
+                        for row in fetched:
+                            report_rows[(row["report_date"], row["market"])] = row
+                except Exception as exc:  # noqa: BLE001 - one archive failing is tolerable
+                    errors.append(f"{report_type} {candidate}: {type(exc).__name__}: {exc}")
+            if report_rows:
+                stored += store(conn, list(report_rows.values()))
+
+        if stored:
             status = "OK"
-            message = f"saved {count} legacy COT rows from {sorted(loaded_years)}"
+            message = f"saved {stored} COT rows from {len(loaded)} archives"
         else:
             status = "ERROR"
             message = "; ".join(errors) or "no COT rows parsed"
@@ -278,10 +401,10 @@ def main() -> int:
     result = run(allow_network=not args.offline, year=args.year)
     print(f"[cot] {result['status']} - {result['message']}")
     for market, row in sorted(result.get("markets", {}).items()):
+        net = row["net"] if row["net"] is not None else 0
         print(
-            f"[cot] {market:<5} net={row['noncomm_net']:>10,.0f} "
-            f"wow={row['net_change_wow']:>+9,.0f} index={row['cot_index']:>5.1f}% "
-            f"({row['extreme']})"
+            f"[cot] {market:<6} {row['report_type'] or 'LEGACY':<6} "
+            f"net={net:>11,.0f} index={row['cot_index']:>5.1f}% ({row['extreme']})"
         )
     return 0 if result["status"] in ("OK", "SKIPPED") else 1
 

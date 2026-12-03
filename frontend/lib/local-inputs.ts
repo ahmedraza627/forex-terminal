@@ -1,6 +1,10 @@
 "use client";
 
-export type StrikeInput = { strike: number; notional_b: number | null };
+export type StrikeInput = {
+  strike: number;
+  notional_b: number | null;
+  contracts?: number | null;
+};
 export type PairOverride = { iv_pct?: number | null; strikes?: StrikeInput[] };
 export type ManualOverrides = { pairs: Record<string, PairOverride> };
 
@@ -43,7 +47,7 @@ export function subscribeOverrides(callback: () => void): () => void {
   };
 }
 
-/** Parse pasted "1.0820 1.8" lines into strike rows. */
+/** Parse pasted "1.0820 1.8" (or "1.0820 3200" contracts) lines. */
 export function parseStrikes(text: string): StrikeInput[] {
   const rows: StrikeInput[] = [];
   for (const chunk of text.replace(/;/g, "\n").replace(/,/g, "\n").split("\n")) {
@@ -52,12 +56,16 @@ export function parseStrikes(text: string): StrikeInput[] {
     const strike = Number(parts[0].replace(/\$/g, ""));
     if (!Number.isFinite(strike) || strike <= 0) continue;
     let notional: number | null = null;
+    let contracts: number | null = null;
     if (parts[1]) {
       const cleaned = parts[1].replace(/[$bB]/g, "").replace(/bn/i, "");
       const value = Number(cleaned);
-      notional = Number.isFinite(value) ? value : null;
+      if (Number.isFinite(value)) {
+        if (value >= 1000) contracts = value;
+        else notional = value;
+      }
     }
-    rows.push({ strike, notional_b: notional });
+    rows.push({ strike, notional_b: notional, contracts });
   }
   rows.sort((a, b) => a.strike - b.strike);
   return rows;
@@ -65,6 +73,10 @@ export function parseStrikes(text: string): StrikeInput[] {
 
 export function formatStrikes(strikes: StrikeInput[]): string {
   return strikes
-    .map((row) => (row.notional_b === null ? `${row.strike}` : `${row.strike} ${row.notional_b}`))
+    .map((row) => {
+      if (row.notional_b !== null && row.notional_b !== undefined) return `${row.strike} ${row.notional_b}`;
+      if (row.contracts !== null && row.contracts !== undefined) return `${row.strike} ${row.contracts}`;
+      return `${row.strike}`;
+    })
     .join("\n");
 }
