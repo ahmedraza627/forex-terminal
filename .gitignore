@@ -1,0 +1,28 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# SQLite scratch (regenerate with the sync scripts)
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Env / local tooling
+.env
+.env.local
+.freebuff/
+
+# Logs
+*.log
+npm-debug.log*

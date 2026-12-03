@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-desk-bg text-desk-text antialiased;
+    background-image: radial-gradient(900px 380px at 50% -12%, rgba(92, 200, 255, 0.06), transparent 70%);
+    background-repeat: no-repeat;
+  }
+
+  ::selection {
+    background: rgba(92, 200, 255, 0.25);
+  }
+
+  input,
+  select {
+    color-scheme: dark;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-lg border border-desk-line bg-desk-panel shadow-panel;
+  }
+
+  .label {
+    @apply text-2xs font-medium uppercase tracking-[0.14em] text-desk-dim;
+  }
+
+  .num {
+    @apply font-mono tabular-nums;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded border px-1.5 py-[2px] text-2xs uppercase tracking-wider;
+  }
+
+  .field {
+    @apply w-full rounded border border-desk-line bg-desk-raised px-2.5 py-1.5 text-sm text-desk-text outline-none transition focus:border-info/50 focus:ring-1 focus:ring-info/20;
+  }
+
+  .divider {
+    @apply border-t border-desk-line;
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-03T13:37:19+00:00",
+  "generated_at_pkt": "2026-12-03 18:37:19 PKT",
+  "session_date": "2026-12-03",
+  "session_label": "NY KILLZONE",
+  "server_clock_pkt": "18:37:19",
+  "data_status": {
+    "macro": "OK",
+    "cot": "OK",
+    "intermarket": "OK"
+  },
+  "regime": {
+    "label": "RISK-OFF",
+    "dxy_alignment": "DXY BULLISH",
+    "atr_state": "NORMAL",
+    "atr14": 0.4967,
+    "vix": 20.17,
+    "dxy_close": 104.915,
+    "dxy_change_20d_pct": 3.3543,
+    "spx_change_20d_pct": -2.2151,
+    "gold_change_20d_pct": -7.6037
+  },
+  "macro": {
+    "label": "NEUTRAL",
+    "usd_bias": 0.048,
+    "as_of": "2026-12-01",
+    "dgs10": 5.06,
+    "dgs2": 4.84,
+    "fedfunds": null,
+    "spread_10y2y": 0.22,
+    "ten_year_chg_bp": 12.0,
+    "spread_chg_bp": -16.0,
+    "fed_chg_bp": 0.0,
+    "ten_year_trend": "RISING",
+    "source": "FRED"
+  },
+  "cot": {
+    "label": "SPECS LONG USD",
+    "usd_bias": 0.406,
+    "as_of": "2026-11-24",
+    "markets": {
+      "EUR": {
+        "market": "EUR",
+        "contract_name": "EURO FX - CHICAGO MERCANTILE EXCHANGE",
+        "report_date": "2026-11-24",
+        "noncomm_net": -122904.0,
+        "noncomm_long": 233159.0,
+        "noncomm_short": 356063.0,
+        "commercial_net": 93824.0,
+        "net_change_wow": 19806.0,
+        "cot_index": 10.3,
+        "extreme": "CROWDED SHORT",
+        "weeks": 99
+      },
+      "GBP": {
+        "market": "GBP",
+        "contract_name": "BRITISH POUND - CHICAGO MERCANTILE EXCHANGE",
+        "report_date": "2026-11-24",
+        "noncomm_net": -36613.0,
+        "noncomm_long": 66393.0,
+        "noncomm_short": 103006.0,
+        "commercial_net": 52214.0,
+        "net_change_wow": -4309.0,
+        "cot_index": 75.6,
+        "extreme": "BALANCED",
+        "weeks": 99
+      },
+      "GOLD": {
+        "market": "GOLD",
+        "contract_name": "GOLD - COMMODITY EXCHANGE INC.",
+        "report_date": "2026-11-24",
+        "noncomm_net": 157349.0,
+        "noncomm_long": 202707.0,
+        "noncomm_short": 45358.0,
+        "commercial_net": -180800.0,
+        "net_change_wow": -8783.0,
+        "cot_index": 3.2,
+        "extreme": "CROWDED SHORT",
+        "weeks": 99
+      }
+    }
+  },
+  "intermarket": {
+    "regime": "RISK-OFF",
+    "dxy_close": 104.915,
+    "dxy_change_20d_pct": 3.3543,
+    "vix": 20.17,
+    "atr_state": "NORMAL",
+    "atr14": 0.4967,
+    "spx_change_20d_pct": -2.2151,
+    "gold_change_20d_pct": -7.6037
+  },
+  "markets": [
+    {
+      "symbol": "EURUSD",
+      "name": "Euro / US Dollar",
+      "class": "FX MAJOR",
+      "price": 1.0839,
+      "change_pct_1d": -0.18,
+      "change_pct_20d": -3.525,
+      "price_as_of": "2026-12-03"
+    },
+    {
+      "symbol": "GBPUSD",
+      "name": "British Pound / US Dollar",
+      "class": "FX MAJOR",
+      "price": 1.2987,
+      "change_pct_1d": -0.217,
+      "change_pct_20d": -3.636,
+      "price_as_of": "2026-12-03"
+    },
+    {
+      "symbol": "XAUUSD",
+      "name": "Gold Spot / US Dollar",
+      "class": "METAL",
+      "price": 3763.3,
+      "change_pct_1d": 2.277,
+      "change_pct_20d": -7.604,
+      "price_as_of": "2026-12-03"
+    }
+  ],
+  "layers": {
+    "1": {
+      "title": "Macro / Rate Differential",
+      "label": "NEUTRAL",
+      "usd_bias": 0.048,
+      "weight": 0.3,
+      "status": "OK",
+      "summary": "10Y 5.06% (+12bp), 2s10s +0.22 (-16bp)"
+    },
+    "2": {
+      "title": "CFTC Positioning",
+      "label": "SPECS LONG USD",
+      "usd_bias": 0.406,
+      "weight": 0.25,
+      "status": "OK",
+      "summary": "EUR 10% · GBP 76% · GOLD 3%"
+    },
+    "3": {
+      "title": "Intermarket Regime",
+      "label": "DXY BULLISH",
+      "usd_bias": 0.8375,
+      "weight": 0.3,
+      "status": "OK",
+      "summary": "RISK-OFF · DXY BULLISH · ATR NORMAL (VIX 20.2)"
+    }
+  }
+}
