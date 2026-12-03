@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix frontend ci --include=dev",
+  "buildCommand": "NODE_OPTIONS=--max-old-space-size=4096 npm --prefix frontend run build",
+  "outputDirectory": "frontend/out"
+}

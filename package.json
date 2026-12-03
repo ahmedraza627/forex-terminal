@@ -1,0 +1,17 @@
+{
+  "name": "forex-terminal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "5-Box institutional FX and cross-asset terminal: static Next.js frontend plus the Python data pipeline in backend/.",
+  "engines": {
+    "node": ">=20.0.0 <23"
+  },
+  "scripts": {
+    "install:frontend": "npm --prefix frontend ci --include=dev",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix frontend run start",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck"
+  }
+}
