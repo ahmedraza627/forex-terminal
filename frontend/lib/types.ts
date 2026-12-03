@@ -126,6 +126,42 @@ export type IntermarketData = {
   gold_change_20d_pct?: number | null;
 };
 
+export type PriorityBrief = {
+  focus_priority?: {
+    rank: number;
+    symbol: string;
+    name?: string;
+    asset_class?: string | null;
+    focus_score?: number;
+    why?: string;
+    when?: string;
+    move_1d_pct?: number | null;
+    move_20d_pct?: number | null;
+    cot_extreme?: string | null;
+    cot_percentile?: number | null;
+    cot_weekly_change?: number | null;
+  }[];
+  focus?: unknown;
+  priorities?: unknown;
+  top_instruments?: unknown;
+  short_term?: string;
+  medium_term?: string;
+  long_term?: string;
+  short?: string;
+  medium?: string;
+  long?: string;
+  short_term_summary?: string;
+  medium_term_summary?: string;
+  long_term_summary?: string;
+  horizons?: {
+    short_term?: string;
+    medium_term?: string;
+    long_term?: string;
+  };
+  session_label?: string;
+  regime?: string;
+};
+
 export type Latest = {
   schema_version: number;
   generated_at_utc: string;
@@ -139,6 +175,9 @@ export type Latest = {
   cot: CotData;
   intermarket: IntermarketData;
   markets: MarketRow[];
+  priority_brief?: PriorityBrief;
+  priority_summary?: PriorityBrief;
+  brief?: PriorityBrief;
   layers: Record<
     string,
     { title: string; label: string; usd_bias: number; weight: number; status: string; summary: string }
@@ -170,6 +209,7 @@ export type HistoryEntry = {
   };
   intermarket: IntermarketData;
   markets: MarketRow[];
+  priority_brief?: PriorityBrief;
   follow_through?: {
     next_session_date: string;
     next_generated_at_pkt?: string;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PriorityBrief from "@/components/PriorityBrief";
 import type { Metadata } from "next";
 import type { HistoryEntry } from "@/lib/types";
 import { dataStatusTone, fmtBias, fmtMoney, getHistory } from "@/lib/data";
@@ -224,6 +225,8 @@ export default function HistoryPage() {
             note={latest ? `as of ${latest.cot.as_of ?? "—"}` : "no sessions yet"}
           />
         </section>
+
+        {latest ? <PriorityBrief data={latest} /> : null}
 
         <div className="mt-4 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-desk-text">Session log</h2>

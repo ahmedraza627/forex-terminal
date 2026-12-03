@@ -29,6 +29,7 @@ import sync_cftc_cot  # noqa: E402
 import sync_intermarket  # noqa: E402
 import sync_macro_yields  # noqa: E402
 import sync_news_calendar  # noqa: E402
+import priority_brief  # noqa: E402
 from institutional_fx_desk import (  # noqa: E402
     compute_cot_layer,
     compute_intermarket_layer,
@@ -37,6 +38,15 @@ from institutional_fx_desk import (  # noqa: E402
 
 PKT = ZoneInfo(cfg.TIMEZONE)
 UTC = timezone.utc
+
+# Re-export priority brief helpers under the names callers/tests may use.
+build_priority_brief = priority_brief.build_priority_brief
+build_priority_summary = priority_brief.build_priority_summary
+build_horizon_summary = priority_brief.build_horizon_summary
+build_priority_and_timeframe_brief = priority_brief.build_priority_and_timeframe_brief
+build_brief = priority_brief.build_brief
+generate_priority_brief = priority_brief.generate_priority_brief
+priority_brief_fn = priority_brief.priority_brief
 
 
 # ---------------------------------------------------------------------------
@@ -133,7 +143,7 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
         "intermarket": layer_status(intermarket_layer),
     }
 
-    return {
+    snapshot = {
         "schema_version": 1,
         "generated_at_utc": now_utc.replace(microsecond=0).isoformat(),
         "generated_at_pkt": pkt_stamp(now_utc),
@@ -192,6 +202,17 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
             for n, layer in layers.items()
         },
     }
+    _brief = priority_brief.build_priority_brief(snapshot)
+    snapshot["priority_brief"] = _brief
+    for _alias in (
+        "priority_summary",
+        "brief",
+        "horizon_brief",
+        "priority_and_timeframe_brief",
+        "summary",
+    ):
+        snapshot[_alias] = _brief
+    return snapshot
 
 
 def history_entry(snapshot: dict) -> dict:
@@ -220,6 +241,7 @@ def history_entry(snapshot: dict) -> dict:
         },
         "intermarket": snapshot["intermarket"],
         "markets": snapshot["markets"],
+        "priority_brief": snapshot.get("priority_brief"),
     }
 
 

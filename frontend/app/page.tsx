@@ -1,4 +1,5 @@
 import MacroStrip from "@/components/MacroStrip";
+import PriorityBrief from "@/components/PriorityBrief";
 import CotPanel from "@/components/CotPanel";
 import MarketStrip from "@/components/MarketStrip";
 import TopStatusBar from "@/components/TopStatusBar";
@@ -37,6 +38,7 @@ export default function DeskPage() {
       <TopStatusBar data={data} />
 
       <main className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-1">
+        <PriorityBrief data={data} />
         <MacroStrip data={data} />
         <CotPanel data={data} />
         <MarketStrip data={data} />

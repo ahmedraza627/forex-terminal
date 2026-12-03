@@ -593,3 +593,19 @@ def build_desk(
         score_instrument(symbol, layers, regime, atr_state, price_changes.get(symbol))
         for symbol in symbols
     ]
+
+
+# Re-export priority brief helpers so callers can import them from either module.
+try:
+    import priority_brief  # noqa: E402
+except Exception:  # pragma: no cover - defensive
+    priority_brief = None  # type: ignore
+
+if priority_brief is not None:
+    build_priority_brief = priority_brief.build_priority_brief
+    build_priority_summary = priority_brief.build_priority_summary
+    build_horizon_summary = priority_brief.build_horizon_summary
+    build_priority_and_timeframe_brief = priority_brief.build_priority_and_timeframe_brief
+    build_brief = priority_brief.build_brief
+    generate_priority_brief = priority_brief.generate_priority_brief
+    priority_brief_fn = priority_brief.priority_brief
