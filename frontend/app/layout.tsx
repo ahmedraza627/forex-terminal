@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Institutional Data Terminal · Forex & Futures",
+  title: "Pure Forex Institutional Terminal",
   description:
-    "Pure institutional data terminal: macro yields, CFTC COT positioning, and cross-asset / futures reference data.",
+    "Five-box FX terminal: 2Y rate gap, CFTC positioning, futures money flow, option magnets and implied-vol daily range.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

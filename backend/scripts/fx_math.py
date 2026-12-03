@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import statistics
 from typing import Iterable, Sequence
 
 import fx_config as cfg
@@ -87,66 +86,6 @@ def cot_flag(index: float, net_position: float | None = None) -> str:
     if index <= cfg.COT_CROWDED_LOW:
         return "CROWDED SHORT" if net <= 0 else "LIGHT LONG"
     return "BALANCED"
-
-
-def atr(highs: Sequence[float], lows: Sequence[float], closes: Sequence[float], period: int = None) -> float:
-    """Wilder's Average True Range (simple mean of the last `period` true ranges)."""
-    period = period or cfg.ATR_PERIOD
-    n = min(len(highs), len(lows), len(closes))
-    if n < 2:
-        return 0.0
-    true_ranges: list[float] = []
-    for i in range(1, n):
-        high, low, prev_close = highs[i], lows[i], closes[i - 1]
-        true_ranges.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
-    if not true_ranges:
-        return 0.0
-    tail = true_ranges[-period:]
-    return round(sum(tail) / len(tail), 4)
-
-
-def atr_series(
-    highs: Sequence[float],
-    lows: Sequence[float],
-    closes: Sequence[float],
-    period: int = None,
-) -> list[float]:
-    """Rolling ATR values (same length as input, aligned to the end)."""
-    period = period or cfg.ATR_PERIOD
-    n = min(len(highs), len(lows), len(closes))
-    out: list[float] = []
-    for i in range(1, n):
-        window_start = max(0, i - period)
-        ranges = []
-        for j in range(window_start + 1, i + 1):
-            prev_close = closes[j - 1]
-            ranges.append(max(highs[j] - lows[j], abs(highs[j] - prev_close), abs(lows[j] - prev_close)))
-        out.append(sum(ranges) / len(ranges) if ranges else 0.0)
-    return out
-
-
-def classify_atr_state(current_atr: float, history: Sequence[float]) -> str:
-    """LOW / NORMAL / HIGH relative to the trailing ATR distribution."""
-    clean = [v for v in history if v and v > 0]
-    if not clean or current_atr <= 0:
-        return "NORMAL"
-    baseline = statistics.median(clean)
-    if baseline <= 0:
-        return "NORMAL"
-    ratio = current_atr / baseline
-    if ratio < cfg.ATR_LOW_RATIO:
-        return "LOW"
-    if ratio > cfg.ATR_HIGH_RATIO:
-        return "HIGH"
-    return "NORMAL"
-
-
-def trend_label(change: float, flat_band: float = 0.0) -> str:
-    if change > flat_band:
-        return "RISING"
-    if change < -flat_band:
-        return "FALLING"
-    return "FLAT"
 
 
 def round_or_none(value: float | None, digits: int = 4) -> float | None:

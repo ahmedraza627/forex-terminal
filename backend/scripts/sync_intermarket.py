@@ -1,7 +1,6 @@
-"""Layer 3 - Intermarket / volatility regime sync (Yahoo Finance daily OHLCV).
+"""Spot price sync - daily FX and gold bars (Yahoo Finance OHLCV).
 
-Stores DXY, XAUUSD, VIX, S&P 500, EURUSD and GBPUSD daily bars, then derives
-the regime classification and 14-day ATR volatility state.
+Feeds the dashboard rows and the expected-range volatility estimate.
 
 Usage:
     python backend/scripts/sync_intermarket.py [--offline]
@@ -106,33 +105,26 @@ def run(allow_network: bool = True, db_path: str | None = None) -> dict:
 
 
 def summarize(conn) -> dict:
-    from institutional_fx_desk import compute_intermarket_layer
-
     prices = fx_db.fetch_all_prices(conn)
-    layer = compute_intermarket_layer(prices)
+    coverage = {
+        symbol: (rows[-1].get("obs_date") if rows else None)
+        for symbol, rows in prices.items()
+    }
     return {
-        "regime": layer["detail"].get("regime"),
-        "dxy_alignment": layer["detail"].get("dxy_alignment"),
-        "atr_state": layer["detail"].get("atr_state"),
-        "vix": layer["detail"].get("vix"),
-        "atr14": layer["detail"].get("atr14"),
-        "usd_bias": layer["usd_bias"],
-        "label": layer["label"],
+        "symbols": coverage,
+        "count": sum(len(rows) for rows in prices.values()),
     }
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Sync intermarket cross-asset data")
+    parser = argparse.ArgumentParser(description="Sync spot FX and gold daily bars")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
 
     result = run(allow_network=not args.offline)
-    print(f"[intermarket] {result['status']} - {result['message']}")
-    print(
-        f"[intermarket] regime={result['regime']} dxy={result['dxy_alignment']} "
-        f"vix={result['vix']} atr14={result['atr14']} atr_state={result['atr_state']}"
-    )
-    print(f"[intermarket] USD bias {result['usd_bias']:+.2f} ({result['label']})")
+    print(f"[spot] {result['status']} - {result['message']}")
+    for symbol, as_of in sorted(result["symbols"].items()):
+        print(f"[spot] {symbol:<7} last bar {as_of}")
     return 0 if result["status"] in ("OK", "PARTIAL", "SKIPPED") else 1
 
 

@@ -206,15 +206,30 @@ def store(conn, rows: list[dict]) -> int:
 
 
 def summarize(conn) -> dict:
-    from institutional_fx_desk import compute_cot_layer
-
-    layers = compute_cot_layer(fx_db.fetch_all_cot(conn))
-    return {
-        "latest_report": layers.get("as_of"),
-        "label": layers.get("label"),
-        "usd_bias": layers.get("usd_bias"),
-        "markets": layers.get("markets", {}),
-    }
+    cot_by_market = fx_db.fetch_all_cot(conn)
+    markets: dict[str, dict] = {}
+    latest_report = None
+    for market, rows in cot_by_market.items():
+        usable = [row for row in rows if row.get("noncomm_net") is not None]
+        if not usable:
+            continue
+        last = usable[-1]
+        longs = last.get("noncomm_long") or 0.0
+        shorts = last.get("noncomm_short") or 0.0
+        total = longs + shorts
+        markets[market] = {
+            "report_date": last.get("report_date"),
+            "noncomm_net": last.get("noncomm_net"),
+            "net_change_wow": last.get("net_change_wow"),
+            "cot_index": last.get("cot_index"),
+            "extreme": last.get("extreme"),
+            "long_pct": round(longs / total * 100.0, 1) if total else None,
+        }
+        if last.get("report_date") and (
+            latest_report is None or last["report_date"] > latest_report
+        ):
+            latest_report = last["report_date"]
+    return {"latest_report": latest_report, "markets": markets}
 
 
 def run(allow_network: bool = True, db_path: str | None = None, year: int | None = None) -> dict:
@@ -268,7 +283,6 @@ def main() -> int:
             f"wow={row['net_change_wow']:>+9,.0f} index={row['cot_index']:>5.1f}% "
             f"({row['extreme']})"
         )
-    print(f"[cot] aggregated USD bias: {result['usd_bias']:+.2f} ({result['label']})")
     return 0 if result["status"] in ("OK", "SKIPPED") else 1
 
 

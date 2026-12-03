@@ -26,7 +26,7 @@ if str(SCRIPT_DIR) not in sys.path:
 import fx_config as cfg  # noqa: E402
 import fx_db  # noqa: E402
 import fx_http  # noqa: E402
-from fx_math import safe_float, trend_label  # noqa: E402
+from fx_math import safe_float  # noqa: E402
 
 SOURCE = "macro_yields"
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
@@ -187,17 +187,18 @@ def merge_rows(conn, fetched: list[dict], source: str) -> int:
 
 
 def summarize(conn) -> dict:
-    """Yield trend + USD rate tailwind from whatever is in SQLite."""
+    """Latest US 2Y / 10Y levels from whatever is in SQLite."""
     rows = fx_db.fetch_macro_rows(conn)
-    from institutional_fx_desk import compute_macro_layer
-
-    layer = compute_macro_layer(rows)
+    latest = next((row for row in reversed(rows) if row.get("dgs2") is not None), {})
     return {
         "rows": len(rows),
-        "as_of": rows[-1]["obs_date"] if rows else None,
-        "bias": layer["label"],
-        "usd_bias": layer["usd_bias"],
-        "detail": layer["detail"],
+        "as_of": latest.get("obs_date"),
+        "detail": {
+            "dgs2": latest.get("dgs2"),
+            "dgs10": latest.get("dgs10"),
+            "spread_10y2y": latest.get("spread_10y2y"),
+            "source": latest.get("source"),
+        },
     }
 
 
@@ -236,11 +237,9 @@ def main() -> int:
     detail = result["detail"]
     print(f"[macro] {result['status']} - {result['message']}")
     print(
-        f"[macro] 10Y={detail.get('dgs10')} 2Y={detail.get('dgs2')} "
-        f"spread={detail.get('spread_10y2y')} trend={detail.get('ten_year_trend')} "
-        f"source={detail.get('source')}"
+        f"[macro] US 2Y={detail.get('dgs2')} 10Y={detail.get('dgs10')} "
+        f"2s10s={detail.get('spread_10y2y')} source={detail.get('source')}"
     )
-    print(f"[macro] USD rate tailwind: {result['bias']} (bias {result['usd_bias']:+.2f})")
     return 0 if result["status"] in ("OK", "SKIPPED") else 1
 
 

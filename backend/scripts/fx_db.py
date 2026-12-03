@@ -1,4 +1,4 @@
-"""SQLite access layer for the FX history database."""
+"""SQLite access layer for the terminal's reference data."""
 
 from __future__ import annotations
 
@@ -49,89 +49,23 @@ CREATE TABLE IF NOT EXISTS market_prices (
     PRIMARY KEY (obs_date, symbol)
 );
 
-CREATE TABLE IF NOT EXISTS regime_snapshots (
-    obs_date        TEXT PRIMARY KEY,
-    regime          TEXT,
-    dxy_alignment   TEXT,
-    atr_state       TEXT,
-    vix             REAL,
-    atr14           REAL,
-    details_json    TEXT,
-    updated_at      TEXT
-);
-
-CREATE TABLE IF NOT EXISTS news_events (
-    event_id       TEXT PRIMARY KEY,
-    event_time_utc TEXT,
-    event_time_pkt TEXT,
-    currency       TEXT,
-    impact         TEXT,
-    title          TEXT,
-    forecast       TEXT,
-    previous       TEXT,
-    updated_at     TEXT
-);
-
-CREATE TABLE IF NOT EXISTS bias_calls (
-    session_date TEXT NOT NULL,
-    symbol       TEXT NOT NULL,
-    score        REAL,
-    posture      TEXT,
-    net_bias     REAL,
-    news_lock    INTEGER DEFAULT 0,
-    layers_json  TEXT,
-    created_at   TEXT,
-    PRIMARY KEY (session_date, symbol)
+CREATE TABLE IF NOT EXISTS futures_flow (
+    obs_date      TEXT NOT NULL,
+    symbol        TEXT NOT NULL,
+    price         REAL,
+    prev_close    REAL,
+    price_chg_pct REAL,
+    volume        REAL,
+    open_interest REAL,
+    source        TEXT,
+    updated_at    TEXT,
+    PRIMARY KEY (obs_date, symbol)
 );
 
 CREATE TABLE IF NOT EXISTS session_snapshots (
     session_date TEXT PRIMARY KEY,
     payload_json TEXT,
     created_at   TEXT
-);
-
-CREATE TABLE IF NOT EXISTS prop_config (
-    id                       INTEGER PRIMARY KEY CHECK (id = 1),
-    account_size             REAL,
-    max_daily_loss_pct       REAL,
-    max_overall_dd_pct       REAL,
-    risk_per_trade_pct       REAL,
-    max_trades_per_session   INTEGER,
-    max_consecutive_losses   INTEGER,
-    current_equity           REAL,
-    peak_equity              REAL,
-    start_of_day_balance     REAL,
-    firm_name                TEXT,
-    phase                    TEXT,
-    updated_at               TEXT
-);
-
-CREATE TABLE IF NOT EXISTS prop_trades (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    session_date TEXT NOT NULL,
-    symbol       TEXT NOT NULL,
-    direction    TEXT,
-    lots         REAL,
-    entry        REAL,
-    stop         REAL,
-    risk_amount  REAL,
-    pnl          REAL DEFAULT 0,
-    result       TEXT DEFAULT 'OPEN',
-    notes        TEXT,
-    created_at   TEXT
-);
-
-CREATE TABLE IF NOT EXISTS prop_compliance (
-    session_date     TEXT PRIMARY KEY,
-    status           TEXT,
-    daily_loss       REAL,
-    daily_buffer     REAL,
-    overall_dd       REAL,
-    overall_buffer   REAL,
-    trades_taken     INTEGER,
-    consecutive_loss REAL,
-    payload_json     TEXT,
-    updated_at       TEXT
 );
 
 CREATE TABLE IF NOT EXISTS sync_runs (
@@ -143,8 +77,7 @@ CREATE TABLE IF NOT EXISTS sync_runs (
 
 CREATE INDEX IF NOT EXISTS idx_cot_market_date ON cot_reports (market, report_date);
 CREATE INDEX IF NOT EXISTS idx_prices_symbol_date ON market_prices (symbol, obs_date);
-CREATE INDEX IF NOT EXISTS idx_news_time ON news_events (event_time_utc);
-CREATE INDEX IF NOT EXISTS idx_trades_session ON prop_trades (session_date);
+CREATE INDEX IF NOT EXISTS idx_flow_symbol_date ON futures_flow (symbol, obs_date);
 """
 
 
@@ -157,7 +90,6 @@ def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path), timeout=30)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
@@ -210,17 +142,23 @@ def fetch_prices(conn: sqlite3.Connection, symbol: str, limit: int = 400) -> lis
 
 
 def fetch_all_prices(conn: sqlite3.Connection, limit: int = 400) -> dict[str, list[dict[str, Any]]]:
-    symbols = list(cfg.INTERMARKET_SYMBOLS) + [
-        item["symbol"] for item in cfg.INSTRUMENTS if item["symbol"] not in cfg.INTERMARKET_SYMBOLS
-    ]
-    return {symbol: fetch_prices(conn, symbol, limit) for symbol in symbols}
+    return {
+        symbol: fetch_prices(conn, symbol, limit) for symbol in cfg.INTERMARKET_SYMBOLS
+    }
 
 
-def fetch_news_events(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+def fetch_futures_flow(conn: sqlite3.Connection, symbol: str, limit: int = 60) -> list[dict[str, Any]]:
     rows = conn.execute(
-        "SELECT * FROM news_events ORDER BY event_time_utc ASC"
+        "SELECT * FROM futures_flow WHERE symbol = ? ORDER BY obs_date DESC LIMIT ?",
+        (symbol, limit),
     ).fetchall()
-    return serialize_rows(rows)
+    return list(reversed(serialize_rows(rows)))
+
+
+def fetch_all_futures_flow(conn: sqlite3.Connection, limit: int = 60) -> dict[str, list[dict[str, Any]]]:
+    return {
+        symbol: fetch_futures_flow(conn, symbol, limit) for symbol in cfg.FUTURES_SYMBOLS
+    }
 
 
 def upsert_prices(conn: sqlite3.Connection, symbol: str, bars: Sequence[dict[str, Any]]) -> int:
@@ -243,6 +181,37 @@ def upsert_prices(conn: sqlite3.Connection, symbol: str, bars: Sequence[dict[str
            ON CONFLICT(obs_date, symbol) DO UPDATE SET
              open=excluded.open, high=excluded.high, low=excluded.low,
              close=excluded.close, volume=excluded.volume""",
+        payload,
+    )
+    conn.commit()
+    return len(payload)
+
+
+def upsert_futures_flow(conn: sqlite3.Connection, rows: Sequence[dict[str, Any]]) -> int:
+    payload = [
+        (
+            row["obs_date"],
+            row["symbol"],
+            row.get("price"),
+            row.get("prev_close"),
+            row.get("price_chg_pct"),
+            row.get("volume"),
+            row.get("open_interest"),
+            row.get("source", "YAHOO"),
+            utc_now_iso(),
+        )
+        for row in rows
+    ]
+    conn.executemany(
+        """INSERT INTO futures_flow
+           (obs_date, symbol, price, prev_close, price_chg_pct, volume,
+            open_interest, source, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(obs_date, symbol) DO UPDATE SET
+             price=excluded.price, prev_close=excluded.prev_close,
+             price_chg_pct=excluded.price_chg_pct, volume=excluded.volume,
+             open_interest=excluded.open_interest, source=excluded.source,
+             updated_at=excluded.updated_at""",
         payload,
     )
     conn.commit()

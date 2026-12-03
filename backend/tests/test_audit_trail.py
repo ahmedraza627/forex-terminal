@@ -1,4 +1,4 @@
-"""Data-only audit trail and expanded market universe guards."""
+"""Universe guard and the post-snapshot audit trail."""
 
 from __future__ import annotations
 
@@ -6,12 +6,13 @@ import fx_config
 from process_fx_session import annotate_history
 
 
-def test_market_universe_is_expanded_and_config_driven():
-    symbols = [item["symbol"] for item in fx_config.INSTRUMENTS]
-    assert len(symbols) >= 7
-    assert {"EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "XAUUSD"}.issubset(symbols)
-    assert "CL" in fx_config.INTERMARKET_SYMBOLS
-    assert "VIX" in fx_config.INTERMARKET_SYMBOLS
+def test_universe_is_exactly_the_fx_majors_plus_gold():
+    symbols = [pair["symbol"] for pair in fx_config.PAIRS]
+    assert symbols == ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "XAUUSD"]
+    assert [pair["symbol"] for pair in fx_config.FX_PAIRS] == symbols[:6]
+    assert fx_config.PAIR_MAP["XAUUSD"]["cot"] == "GOLD"
+    assert set(fx_config.FUTURES_SYMBOLS) == set(symbols)
+    assert fx_config.FUTURES_SYMBOLS["EURUSD"] == "6E=F"
 
 
 def test_annotate_history_computes_follow_through():

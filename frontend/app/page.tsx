@@ -1,27 +1,24 @@
-import MacroStrip from "@/components/MacroStrip";
-import PriorityBrief from "@/components/PriorityBrief";
-import CotPanel from "@/components/CotPanel";
-import MarketStrip from "@/components/MarketStrip";
-import TopStatusBar from "@/components/TopStatusBar";
-import { dataStatusTone, getLatest } from "@/lib/data";
+import ExpectedRangeBox from "@/components/ExpectedRangeBox";
+import MoneyFlowBox from "@/components/MoneyFlowBox";
+import OptionMagnetsBox from "@/components/OptionMagnetsBox";
+import PositioningBox from "@/components/PositioningBox";
+import RateGapBox from "@/components/RateGapBox";
+import TerminalHeader from "@/components/TerminalHeader";
+import { getLatest } from "@/lib/data";
 
 export const dynamic = "force-static";
 
 function EmptyState() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col justify-center px-6 py-16">
+    <main className="mx-auto flex min-h-screen w-full max-w-[720px] flex-col justify-center px-6 py-16">
       <div className="panel p-6">
         <div className="label">Snapshot missing</div>
         <h1 className="mt-1 text-lg font-semibold text-desk-text">No session snapshot found</h1>
         <p className="mt-2 text-sm leading-relaxed text-desk-muted">
-          The terminal reads <span className="num text-desk-text">frontend/public/data/latest.json</span>. Generate it
-          from the backend pipeline:
+          Generate <span className="num text-desk-text">frontend/public/data/latest.json</span> from the backend:
         </p>
         <pre className="mt-3 overflow-x-auto rounded border border-desk-line bg-desk-raised p-3 text-xs text-desk-text">
           <code>{`cd backend
-python scripts/sync_macro_yields.py
-python scripts/sync_cftc_cot.py
-python scripts/sync_intermarket.py
 python scripts/process_fx_session.py`}</code>
         </pre>
       </div>
@@ -35,28 +32,35 @@ export default function DeskPage() {
 
   return (
     <div className="min-h-screen">
-      <TopStatusBar data={data} />
+      <TerminalHeader data={data} />
 
-      <main className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-1">
-        <PriorityBrief data={data} />
-        <MacroStrip data={data} />
-        <CotPanel data={data} />
-        <MarketStrip data={data} />
+      <main className="mx-auto w-full max-w-[1500px] px-4 pb-5 pt-2">
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+          <RateGapBox data={data} />
+          <PositioningBox data={data} />
+          <MoneyFlowBox data={data} />
+          <OptionMagnetsBox data={data} />
+          <ExpectedRangeBox data={data} />
+        </div>
 
-        <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-desk-line pt-2 text-2xs text-desk-dim">
+        <footer className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-desk-line pt-1.5 text-2xs text-desk-dim">
           <span className="flex flex-wrap items-center gap-1.5">
-            <span>Data</span>
-            {Object.entries(data.data_status).map(([key, status]) => (
-              <span key={key} className={`chip ${dataStatusTone(status)}`}>
-                {key} <span className="num">{status}</span>
+            {data.freshness.sources.map((source) => (
+              <span
+                key={source.name}
+                className={`chip ${
+                  source.status === "OK"
+                    ? "border-long/30 bg-long/5 text-long"
+                    : "border-warn/30 bg-warn/5 text-warn"
+                }`}
+              >
+                {source.name} <span className="num">{source.status}</span>
+                {source.as_of ? <span className="num text-desk-dim">{source.as_of}</span> : null}
               </span>
             ))}
-            <span className="ml-1">
-              · snapshot <span className="num text-desk-muted">{data.generated_at_pkt}</span>
-            </span>
           </span>
           <span className="num">
-            {data.macro.source ?? "FRED"} · macro {data.macro.label} · COT {data.cot.label} · intermarket {data.regime.label}
+            snapshot {data.generated_at_pkt} · FRED / CFTC / Yahoo · manual inputs tagged MANUAL
           </span>
         </footer>
       </main>
