@@ -71,15 +71,15 @@ def test_match_market_names():
     assert match_market("BRITISH POUND - CHICAGO MERCANTILE EXCHANGE") == "GBP"
     assert match_market("GOLD - COMMODITY EXCHANGE INC.") == "GOLD"
     assert match_market("U.S. DOLLAR INDEX - ICE FUTURES U.S.") == "DXY"
-    assert match_market("JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE") is None
+    assert match_market("JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE") == "JPY"
     assert match_market("") is None
 
 
 def test_parse_legacy_text_keeps_target_contracts_only():
     rows = parse_legacy_text(LEGACY_FIXTURE)
     markets = {row["market"] for row in rows}
-    assert markets == {"EUR", "GBP", "GOLD", "DXY"}
-    assert len(rows) == 5  # 4 contracts for 2026-06-09 + EUR for 2026-06-02
+    assert markets == {"EUR", "GBP", "GOLD", "DXY", "JPY"}
+    assert len(rows) == 6  # 5 contracts for 2026-06-09 + EUR for 2026-06-02
 
     eur = [r for r in rows if r["market"] == "EUR" and r["report_date"] == "2026-06-09"][0]
     assert eur["noncomm_net"] == 60_000

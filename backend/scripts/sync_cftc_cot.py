@@ -34,6 +34,11 @@ ZIP_URL = "https://www.cftc.gov/files/dea/history/deacot{year}.zip"
 EXACT_CONTRACTS = {
     "EURO FX - CHICAGO MERCANTILE EXCHANGE": "EUR",
     "BRITISH POUND - CHICAGO MERCANTILE EXCHANGE": "GBP",
+    "JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE": "JPY",
+    "AUSTRALIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE": "AUD",
+    "CANADIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE": "CAD",
+    "SWISS FRANC - CHICAGO MERCANTILE EXCHANGE": "CHF",
+    "NEW ZEALAND DOLLAR - CHICAGO MERCANTILE EXCHANGE": "NZD",
     "GOLD - COMMODITY EXCHANGE INC.": "GOLD",
     "U.S. DOLLAR INDEX - ICE FUTURES U.S.": "DXY",
 }
@@ -41,6 +46,11 @@ EXACT_CONTRACTS = {
 PREFIX_MATCHERS = [
     ("EUR", ("EURO FX - CHICAGO",)),
     ("GBP", ("BRITISH POUND - CHICAGO", "BRITISH POUND STERLING")),
+    ("JPY", ("JAPANESE YEN - CHICAGO",)),
+    ("AUD", ("AUSTRALIAN DOLLAR - CHICAGO",)),
+    ("CAD", ("CANADIAN DOLLAR - CHICAGO",)),
+    ("CHF", ("SWISS FRANC - CHICAGO",)),
+    ("NZD", ("NEW ZEALAND DOLLAR - CHICAGO",)),
     ("GOLD", ("GOLD - COMMODITY EXCHANGE",)),
     ("DXY", ("U.S. DOLLAR INDEX - ICE", "U.S. DOLLAR INDEX - ")),
 ]
@@ -146,7 +156,7 @@ def enrich(rows: list[dict]) -> list[dict]:
                 round(row["noncomm_net"] - prev_net, 2) if prev_net is not None else 0.0
             )
             row["cot_index"] = index
-            row["extreme"] = cot_flag(index)
+            row["extreme"] = cot_flag(index, row["noncomm_net"])
             prev_net = row["noncomm_net"]
             enriched.append(row)
     enriched.sort(key=lambda r: (r["report_date"], r["market"]))

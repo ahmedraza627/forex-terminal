@@ -69,11 +69,23 @@ def percentile_rank(values: Sequence[float], current: float | None = None) -> fl
     return round(below / len(series) * 100.0, 1)
 
 
-def cot_flag(index: float) -> str:
+def cot_flag(index: float, net_position: float | None = None) -> str:
+    """Crowding label that cannot contradict the net position direction.
+
+    ``net_position`` may be passed positionally or as ``net_position=``.
+    With no net position the historical behaviour is preserved.
+    """
+    if net_position is None:
+        if index >= cfg.COT_CROWDED_HIGH:
+            return "CROWDED LONG"
+        if index <= cfg.COT_CROWDED_LOW:
+            return "CROWDED SHORT"
+        return "BALANCED"
+    net = float(net_position)
     if index >= cfg.COT_CROWDED_HIGH:
-        return "CROWDED LONG"
+        return "CROWDED LONG" if net >= 0 else "LIGHT SHORT"
     if index <= cfg.COT_CROWDED_LOW:
-        return "CROWDED SHORT"
+        return "CROWDED SHORT" if net <= 0 else "LIGHT LONG"
     return "BALANCED"
 
 

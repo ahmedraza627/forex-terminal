@@ -164,9 +164,8 @@ def compute_cot_layer(cot_by_market: dict[str, Sequence[dict]], as_of: date | No
     usd_parts: list[float] = []
     newest_date: str | None = None
 
-    # EUR / GBP / GOLD: net-long speculators = USD offered.
-    # DXY: net-long speculators = USD bid.
-    usd_sign = {"EUR": -1.0, "GBP": -1.0, "GOLD": -1.0, "DXY": 1.0}
+    # Speculators long a non-USD contract are short USD; long DXY is long USD.
+    usd_sign = {market: (1.0 if market == "DXY" else -1.0) for market in cot_by_market}
 
     for market, rows in cot_by_market.items():
         usable = [row for row in rows if row.get("noncomm_net") is not None]
@@ -175,7 +174,7 @@ def compute_cot_layer(cot_by_market: dict[str, Sequence[dict]], as_of: date | No
         latest = usable[-1]
         series = [row["noncomm_net"] for row in usable]
         index = cot_index(series, latest["noncomm_net"])
-        flag = cot_flag(index)
+        flag = cot_flag(index, latest["noncomm_net"])
 
         previous = usable[-2]["noncomm_net"] if len(usable) > 1 else None
         wow = (
@@ -252,10 +251,11 @@ def compute_intermarket_layer(prices: dict[str, Sequence[dict]], as_of: date | N
     spx_closes = [row["close"] for row in spx if row.get("close") is not None]
     if len(spx_closes) < 21:
         return _layer_stub(3, "S&P 500 history insufficient")
-    if not vix_rows:
+    vix_closes = [row["close"] for row in vix_rows if row.get("close") is not None]
+    if not vix_closes:
         return _layer_stub(3, "VIX history insufficient")
 
-    vix_level = float(vix_rows[-1]["close"])
+    vix_level = float(vix_closes[-1])
     spx_chg = pct_change(spx_closes, 20)
     regime = classify_regime(spx_chg, vix_level)
 
@@ -298,9 +298,12 @@ def compute_intermarket_layer(prices: dict[str, Sequence[dict]], as_of: date | N
             "regime": regime,
             "dxy_alignment": alignment,
             "dxy_close": round(dxy_closes[-1], 4),
+            "dxy_change_1d_pct": pct_change(dxy_closes, 1),
             "dxy_change_20d_pct": dxy_chg,
             "spx_change_20d_pct": spx_chg,
             "vix": round(vix_level, 2),
+            "vix_change_1d_pct": pct_change(vix_closes, 1),
+            "vix_change_20d_pct": pct_change(vix_closes, 20),
             "gold_change_20d_pct": pct_change(gold_closes, 20) if len(gold_closes) > 21 else None,
             "atr14": atr14,
             "atr_state": atr_state,

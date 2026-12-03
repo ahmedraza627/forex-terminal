@@ -41,6 +41,38 @@ INSTRUMENTS = [
         "default_sl_pips": 25,
     },
     {
+        "symbol": "USDJPY",
+        "name": "US Dollar / Japanese Yen",
+        "class": "FX MAJOR",
+        "pip_size": 0.01,
+        "pip_value_per_lot": 10.0,
+        "default_sl_pips": 25,
+    },
+    {
+        "symbol": "AUDUSD",
+        "name": "Australian Dollar / US Dollar",
+        "class": "FX MAJOR",
+        "pip_size": 0.0001,
+        "pip_value_per_lot": 10.0,
+        "default_sl_pips": 20,
+    },
+    {
+        "symbol": "USDCAD",
+        "name": "US Dollar / Canadian Dollar",
+        "class": "FX MAJOR",
+        "pip_size": 0.0001,
+        "pip_value_per_lot": 10.0,
+        "default_sl_pips": 20,
+    },
+    {
+        "symbol": "USDCHF",
+        "name": "US Dollar / Swiss Franc",
+        "class": "FX MAJOR",
+        "pip_size": 0.0001,
+        "pip_value_per_lot": 10.0,
+        "default_sl_pips": 20,
+    },
+    {
         "symbol": "XAUUSD",
         "name": "Gold Spot / US Dollar",
         "class": "METAL",
@@ -52,9 +84,17 @@ INSTRUMENTS = [
 
 INSTRUMENT_MAP = {item["symbol"]: item for item in INSTRUMENTS}
 
-# All three instruments are USD-quoted / USD-inverse: a stronger dollar pushes
-# them lower, so a bullish-USD layer becomes a bearish instrument bias.
-PAIR_SIGN = {symbol: -1.0 for symbol in INSTRUMENT_MAP}
+# Pair sign relative to a stronger US dollar. USD-quoted pairs fall when the
+# dollar firms; USD-base pairs and USD index rise.
+PAIR_SIGN = {
+    "EURUSD": -1.0,
+    "GBPUSD": -1.0,
+    "AUDUSD": -1.0,
+    "XAUUSD": -1.0,
+    "USDJPY": 1.0,
+    "USDCAD": 1.0,
+    "USDCHF": 1.0,
+}
 
 # ---------------------------------------------------------------------------
 # Instrument behaviour profiles
@@ -155,8 +195,20 @@ COT_CROWDED_LOW = 15.0
 COT_MARKETS = {
     "EUR": "EURO FX",
     "GBP": "BRITISH POUND",
+    "JPY": "JAPANESE YEN",
+    "AUD": "AUSTRALIAN DOLLAR",
+    "CAD": "CANADIAN DOLLAR",
+    "CHF": "SWISS FRANC",
     "GOLD": "GOLD",
     "DXY": "U.S. DOLLAR INDEX",
+}
+
+# Display metadata for cross-asset symbols that are not tradeable FX instruments.
+MARKET_METADATA = {
+    "DXY": ("US Dollar Index", "INDEX"),
+    "VIX": ("CBOE Volatility Index", "VOLATILITY"),
+    "SPX": ("S&P 500", "INDEX"),
+    "CL": ("WTI Crude Oil (CL)", "ENERGY"),
 }
 
 # ---------------------------------------------------------------------------
@@ -169,6 +221,11 @@ INTERMARKET_SYMBOLS = {
     "SPX": "^GSPC",
     "EURUSD": "EURUSD=X",
     "GBPUSD": "GBPUSD=X",
+    "USDJPY": "JPY=X",
+    "AUDUSD": "AUDUSD=X",
+    "USDCAD": "USDCAD=X",
+    "USDCHF": "USDCHF=X",
+    "CL": "CL=F",
 }
 
 ATR_PERIOD = 14

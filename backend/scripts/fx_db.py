@@ -210,7 +210,10 @@ def fetch_prices(conn: sqlite3.Connection, symbol: str, limit: int = 400) -> lis
 
 
 def fetch_all_prices(conn: sqlite3.Connection, limit: int = 400) -> dict[str, list[dict[str, Any]]]:
-    return {symbol: fetch_prices(conn, symbol, limit) for symbol in cfg.INTERMARKET_SYMBOLS}
+    symbols = list(cfg.INTERMARKET_SYMBOLS) + [
+        item["symbol"] for item in cfg.INSTRUMENTS if item["symbol"] not in cfg.INTERMARKET_SYMBOLS
+    ]
+    return {symbol: fetch_prices(conn, symbol, limit) for symbol in symbols}
 
 
 def fetch_news_events(conn: sqlite3.Connection) -> list[dict[str, Any]]:

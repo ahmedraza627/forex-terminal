@@ -54,9 +54,11 @@ def test_cot_layer_marks_crowded_extremes(bearish_usd_cot):
     layer = compute_cot_layer(bearish_usd_cot, as_of=AS_OF)
     markets = layer["detail"]["markets"]
     assert markets["EUR"]["cot_index"] <= 15
-    assert markets["EUR"]["extreme"] == "CROWDED SHORT"
+    assert markets["EUR"]["extreme"] == "LIGHT LONG"
     assert markets["DXY"]["cot_index"] >= 85
-    assert markets["DXY"]["extreme"] == "CROWDED LONG"
+    assert markets["DXY"]["extreme"] == "LIGHT SHORT"
+    assert markets["GOLD"]["cot_index"] <= 15
+    assert markets["GOLD"]["extreme"] == "LIGHT LONG"
     # Short specs in EUR/GBP/GOLD + long DXY => bullish USD
     assert layer["usd_bias"] > 0.5
 

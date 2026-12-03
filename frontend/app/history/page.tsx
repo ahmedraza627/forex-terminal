@@ -113,6 +113,45 @@ function SessionCard({ entry }: { entry: HistoryEntry }) {
         ))}
       </div>
 
+      {entry.follow_through ? (
+        <div className="mt-3 rounded border border-desk-line bg-desk-raised/40 p-2.5">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-2xs font-semibold text-desk-text">Post-snapshot follow-through</span>
+            <span className="num text-2xs text-desk-dim">
+              vs {entry.follow_through.next_session_date} · {entry.follow_through.next_generated_at_pkt ?? "—"}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-2xs">
+              <thead>
+                <tr className="text-desk-dim">
+                  <th className="px-2 py-1 text-left font-medium">Asset</th>
+                  <th className="px-2 py-1 text-right font-medium">Snapshot</th>
+                  <th className="px-2 py-1 text-right font-medium">Later</th>
+                  <th className="px-2 py-1 text-right font-medium">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entry.follow_through.markets.map((row) => (
+                  <tr key={row.symbol} className="border-t border-desk-line">
+                    <td className="px-2 py-1 text-desk-text">{row.symbol}</td>
+                    <td className="num px-2 py-1 text-right text-desk-muted">{row.snapshot_price ?? "—"}</td>
+                    <td className="num px-2 py-1 text-right text-desk-muted">{row.later_price ?? "—"}</td>
+                    <td
+                      className={`num px-2 py-1 text-right ${
+                        (row.change_pct ?? 0) >= 0 ? "text-long" : "text-short"
+                      }`}
+                    >
+                      {fmtBias(row.change_pct)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+
       <footer className="divider mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-2 text-2xs text-desk-dim">
         <span>
           Intermarket · DXY {entry.intermarket.dxy_close.toFixed(2)} ({fmtBias(entry.intermarket.dxy_change_20d_pct)}%) ·

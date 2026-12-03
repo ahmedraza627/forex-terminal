@@ -104,16 +104,22 @@ export type RegimeData = {
   atr14: number;
   vix: number;
   dxy_close: number;
+  dxy_change_1d_pct?: number | null;
   dxy_change_20d_pct: number;
   spx_change_20d_pct: number;
   gold_change_20d_pct?: number | null;
+  vix_change_1d_pct?: number | null;
+  vix_change_20d_pct?: number | null;
 };
 
 export type IntermarketData = {
   regime: string;
   dxy_close: number;
+  dxy_change_1d_pct?: number | null;
   dxy_change_20d_pct: number;
   vix: number;
+  vix_change_1d_pct?: number | null;
+  vix_change_20d_pct?: number | null;
   atr_state: string;
   atr14: number;
   spx_change_20d_pct: number;
@@ -142,6 +148,7 @@ export type Latest = {
 export type HistoryEntry = {
   session_date: string;
   session_label: string;
+  generated_at_utc?: string;
   generated_at_pkt: string;
   regime: string;
   macro_bias: string;
@@ -163,4 +170,15 @@ export type HistoryEntry = {
   };
   intermarket: IntermarketData;
   markets: MarketRow[];
+  follow_through?: {
+    next_session_date: string;
+    next_generated_at_pkt?: string;
+    markets: {
+      symbol: string;
+      snapshot_price: number | null;
+      later_price: number | null;
+      change_pct: number | null;
+      later_session_date: string;
+    }[];
+  } | null;
 };

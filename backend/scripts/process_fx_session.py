@@ -101,18 +101,25 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
     regime = intermarket_layer["detail"].get("regime")
     atr_state = intermarket_layer["detail"].get("atr_state")
 
-    symbols = [spec["symbol"] for spec in cfg.INSTRUMENTS]
-    prices = {symbol: price_block(conn, symbol) for symbol in symbols}
+    market_symbols = [spec["symbol"] for spec in cfg.INSTRUMENTS] + [
+        symbol for symbol in cfg.INTERMARKET_SYMBOLS if symbol not in cfg.INSTRUMENT_MAP
+    ]
+    prices = {symbol: price_block(conn, symbol) for symbol in market_symbols}
 
     markets = []
-    for symbol in symbols:
-        spec = cfg.INSTRUMENT_MAP[symbol]
+    for symbol in market_symbols:
+        spec = cfg.INSTRUMENT_MAP.get(symbol)
+        if spec:
+            name = spec["name"]
+            asset_class = spec["class"]
+        else:
+            name, asset_class = cfg.MARKET_METADATA.get(symbol, (symbol, "CROSS-ASSET"))
         px = prices[symbol]
         markets.append(
             {
                 "symbol": symbol,
-                "name": spec["name"],
-                "class": spec["class"],
+                "name": name,
+                "class": asset_class,
                 "price": px["price"],
                 "change_pct_1d": px["change_pct_1d"],
                 "change_pct_20d": px["change_pct_20d"],
@@ -141,9 +148,12 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
             "atr14": intermarket_layer["detail"].get("atr14"),
             "vix": intermarket_layer["detail"].get("vix"),
             "dxy_close": intermarket_layer["detail"].get("dxy_close"),
+            "dxy_change_1d_pct": intermarket_layer["detail"].get("dxy_change_1d_pct"),
             "dxy_change_20d_pct": intermarket_layer["detail"].get("dxy_change_20d_pct"),
             "spx_change_20d_pct": intermarket_layer["detail"].get("spx_change_20d_pct"),
             "gold_change_20d_pct": intermarket_layer["detail"].get("gold_change_20d_pct"),
+            "vix_change_1d_pct": intermarket_layer["detail"].get("vix_change_1d_pct"),
+            "vix_change_20d_pct": intermarket_layer["detail"].get("vix_change_20d_pct"),
         },
         "macro": {
             "label": macro_layer["label"],
@@ -159,8 +169,11 @@ def build_snapshot(conn, now_utc: datetime) -> dict:
         "intermarket": {
             "regime": regime,
             "dxy_close": intermarket_layer["detail"].get("dxy_close"),
+            "dxy_change_1d_pct": intermarket_layer["detail"].get("dxy_change_1d_pct"),
             "dxy_change_20d_pct": intermarket_layer["detail"].get("dxy_change_20d_pct"),
             "vix": intermarket_layer["detail"].get("vix"),
+            "vix_change_1d_pct": intermarket_layer["detail"].get("vix_change_1d_pct"),
+            "vix_change_20d_pct": intermarket_layer["detail"].get("vix_change_20d_pct"),
             "atr_state": atr_state,
             "atr14": intermarket_layer["detail"].get("atr14"),
             "spx_change_20d_pct": intermarket_layer["detail"].get("spx_change_20d_pct"),
@@ -185,6 +198,7 @@ def history_entry(snapshot: dict) -> dict:
     return {
         "session_date": snapshot["session_date"],
         "session_label": snapshot["session_label"],
+        "generated_at_utc": snapshot["generated_at_utc"],
         "generated_at_pkt": snapshot["generated_at_pkt"],
         "regime": snapshot["regime"]["label"],
         "macro_bias": snapshot["macro"]["label"],
@@ -209,6 +223,43 @@ def history_entry(snapshot: dict) -> dict:
     }
 
 
+def annotate_history(history: list[dict]) -> list[dict]:
+    """Add post-snapshot follow-through using the next recorded snapshot."""
+    ordered = sorted(history, key=lambda item: (item.get("session_date", ""), item.get("generated_at_utc", "")))
+    for index, entry in enumerate(ordered):
+        nxt = ordered[index + 1] if index + 1 < len(ordered) else None
+        if not nxt:
+            entry["follow_through"] = None
+            continue
+        snap_by_symbol = {row["symbol"]: row for row in entry.get("markets", [])}
+        next_by_symbol = {row["symbol"]: row for row in nxt.get("markets", [])}
+        rows = []
+        for symbol, snap in snap_by_symbol.items():
+            later = next_by_symbol.get(symbol)
+            if not later:
+                continue
+            snap_price = snap.get("price")
+            later_price = later.get("price")
+            change = None
+            if snap_price and later_price:
+                change = round((later_price - snap_price) / snap_price * 100.0, 3)
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "snapshot_price": snap_price,
+                    "later_price": later_price,
+                    "change_pct": change,
+                    "later_session_date": nxt.get("session_date"),
+                }
+            )
+        entry["follow_through"] = {
+            "next_session_date": nxt.get("session_date"),
+            "next_generated_at_pkt": nxt.get("generated_at_pkt"),
+            "markets": rows,
+        }
+    return history
+
+
 def persist(conn, snapshot: dict) -> dict:
     session_date = snapshot["session_date"]
     conn.execute(
@@ -224,6 +275,7 @@ def persist(conn, snapshot: dict) -> dict:
         "SELECT payload_json FROM session_snapshots ORDER BY session_date DESC LIMIT 120"
     ).fetchall()
     history = [json.loads(row["payload_json"]) for row in rows]
+    history = annotate_history(history)
     return {"count": len(history), "history": history}
 
 
