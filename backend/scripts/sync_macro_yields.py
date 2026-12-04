@@ -82,7 +82,12 @@ def fetch_fred(session=None) -> tuple[list[dict], str]:
     usable = [
         merged[obs]
         for obs in sorted(merged)
-        if merged[obs].get("dgs2") is not None or merged[obs].get("dgs10") is not None
+        if (
+            merged[obs].get("dgs2") is not None
+            or merged[obs].get("dgs10") is not None
+            or merged[obs].get("vixcls") is not None
+            or merged[obs].get("walcl") is not None
+        )
     ]
     if len(usable) < cfg.MACRO_LOOKBACK_ROWS:
         raise fx_http.FetchError(f"FRED returned too little data (missing: {missing})")
@@ -144,7 +149,7 @@ def merge_rows(conn, fetched: list[dict], source: str) -> int:
         obs = row["date"]
         base = existing.get(obs, {})
         merged = {"obs_date": obs}
-        for column in ("dgs10",) + cfg.FRED_COLUMNS + ("fedfunds",):
+        for column in cfg.FRED_COLUMNS + ("fedfunds",):
             value = row.get(column)
             merged[column] = value if value is not None else base.get(column)
         merged["tnx"] = base.get("tnx")
@@ -156,13 +161,13 @@ def merge_rows(conn, fetched: list[dict], source: str) -> int:
         existing[obs] = {**base, **merged, "source": source}
 
     columns = (
-        "obs_date, dgs10, dgs2, fedfunds, tnx, irx, spread_10y2y, "
+        "obs_date, dgs2, fedfunds, tnx, irx, spread_10y2y, "
         + ", ".join(cfg.FRED_COLUMNS)
         + ", source, updated_at"
     )
-    placeholders = ", ".join("?" for _ in range(9 + len(cfg.FRED_COLUMNS)))
+    placeholders = ", ".join("?" for _ in range(8 + len(cfg.FRED_COLUMNS)))
     updates = ", ".join(
-        [f"{column}=excluded.{column}" for column in ("dgs10", "dgs2", "fedfunds", "tnx", "irx", "spread_10y2y")]
+        [f"{column}=excluded.{column}" for column in ("dgs2", "fedfunds", "tnx", "irx", "spread_10y2y")]
         + [f"{column}=excluded.{column}" for column in cfg.FRED_COLUMNS]
         + ["source=excluded.source", "updated_at=excluded.updated_at"]
     )
@@ -172,7 +177,6 @@ def merge_rows(conn, fetched: list[dict], source: str) -> int:
         row = existing[obs]
         values = [
             obs,
-            row.get("dgs10"),
             row.get("dgs2"),
             row.get("fedfunds"),
             row.get("tnx"),

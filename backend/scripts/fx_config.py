@@ -404,12 +404,15 @@ CODE_TO_MARKET = {spec["code"]: market for market, spec in COT_CODES.items()}
 # ---------------------------------------------------------------------------
 FRED_SERIES = {
     "DGS2": "dgs2",          # US 2Y nominal
+    "DGS10": "dgs10",        # US 10Y nominal (indices driver)
     "DFII10": "dfii10",      # US 10Y real yield (gold / silver driver)
     "DCOILWTICO": "dcoilwtico",
     "CBBTCUSD": "cbbtcusd",
     "CBETHUSD": "cbethusd",
     "RRPONTSYD": "rrpontsyd",  # Fed overnight reverse repo (liquidity)
     "WALCL": "walcl",          # Fed balance sheet
+    "WTREGEN": "wtregen",      # Treasury General Account (liquidity)
+    "VIXCLS": "vixcls",        # CBOE VIX (indices driver)
 }
 FRED_COLUMNS = tuple(FRED_SERIES.values())
 DGS10_SERIES = "DGS10"
@@ -558,3 +561,4 @@ COT_CODES.setdefault("NG", {"code": "023651", "report": "DISAGG", "name": "NATUR
 COT_CODES.setdefault("HG", {"code": "085692", "report": "DISAGG", "name": "COPPER"})
 COT_MARKETS.setdefault("NG", "NATURAL GAS")
 COT_MARKETS.setdefault("HG", "COPPER")
+CODE_TO_MARKET = {spec["code"]: market for market, spec in COT_CODES.items()}

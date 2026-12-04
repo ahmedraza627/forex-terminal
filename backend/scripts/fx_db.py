@@ -18,6 +18,14 @@ CREATE TABLE IF NOT EXISTS macro_yields (
     tnx            REAL,
     irx            REAL,
     spread_10y2y   REAL,
+    dfii10         REAL,
+    dcoilwtico     REAL,
+    cbbtcusd       REAL,
+    cbethusd       REAL,
+    rrpontsyd      REAL,
+    walcl          REAL,
+    wtregen        REAL,
+    vixcls         REAL,
     source         TEXT,
     updated_at     TEXT
 );
@@ -90,6 +98,8 @@ MIGRATION_COLUMNS = {
         "cbethusd": "REAL",
         "rrpontsyd": "REAL",
         "walcl": "REAL",
+        "wtregen": "REAL",
+        "vixcls": "REAL",
     },
     "cot_reports": {
         "report_type": "TEXT",

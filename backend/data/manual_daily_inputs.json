@@ -23,6 +23,11 @@
     "XAUUSD": { "iv_pct": null, "strikes": [] },
     "XAGUSD": { "iv_pct": null, "strikes": [] },
     "CL": { "iv_pct": null, "strikes": [], "front_price": null, "forward_3m": null },
+    "NG": { "iv_pct": null, "strikes": [], "front_price": null, "forward_3m": null },
+    "HG": { "iv_pct": null, "strikes": [], "front_price": null, "forward_3m": null },
+    "NAS100": { "iv_pct": null, "strikes": [] },
+    "SP500": { "iv_pct": null, "strikes": [] },
+    "UK100": { "iv_pct": null, "strikes": [] },
     "BTCUSD": { "iv_pct": null, "strikes": [] },
     "ETHUSD": { "iv_pct": null, "strikes": [] }
   }

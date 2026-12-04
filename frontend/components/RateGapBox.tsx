@@ -57,6 +57,9 @@ export default function RateGapBox({ data }: { data: Latest }) {
               <span className="truncate">
                 {row.base_series} {row.base_yield?.toFixed(2) ?? "—"} − {row.quote_series}{" "}
                 {row.quote_yield?.toFixed(2) ?? "—"}
+                {(row.base_source === "[FEED DELAYED]" || row.quote_source === "[FEED DELAYED]")
+                  ? " · [FEED DELAYED]"
+                  : ""}
               </span>
               <span className={`chip ${favorTone(row.favor_side)}`}>{row.favor}</span>
             </div>

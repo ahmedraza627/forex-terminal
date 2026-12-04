@@ -206,7 +206,7 @@ def normalize_strikes(raw: Any) -> list[dict]:
 # ---------------------------------------------------------------------------
 # Box 1 - rate gap & macro driver
 # ---------------------------------------------------------------------------
-def _yield_for(currency: str, us_2y: float | None, bonds: dict, history: dict | None = None) -> tuple[float | None, str | None, float | None]:
+def _yield_for(currency: str, us_2y: float | None, bonds: dict, history: dict | None = None, us_2y_5d: float | None = None) -> tuple[float | None, str | None, float | None]:
     series = cfg.YIELD_SERIES.get(currency, currency)
     value = _as_float(bonds.get(series))
     source = "MANUAL"
@@ -225,6 +225,8 @@ def _yield_for(currency: str, us_2y: float | None, bonds: dict, history: dict | 
             five_day = _as_float((history[ordered[-6]] or {}).get(series))
             if five_day is None:
                 five_day = _as_float((history[ordered[-6]] or {}).get(currency))
+    if currency == "USD" and five_day is None:
+        five_day = _as_float(us_2y_5d)
     return value, source, five_day
 
 
@@ -280,12 +282,8 @@ def compute_rate_gap(
         base = pair["base"]
         quote = pair["quote"]
 
-        base_yield, base_source, base_5d = _yield_for(base, us_2y, bonds, history)
-        quote_yield, quote_source, quote_5d = _yield_for(quote, us_2y, bonds, history)
-        if quote == "USD" and quote_5d is None:
-            quote_5d = us_2y_5d
-        if base == "USD" and base_5d is None:
-            base_5d = us_2y_5d
+        base_yield, base_source, base_5d = _yield_for(base, us_2y, bonds, history, us_2y_5d)
+        quote_yield, quote_source, quote_5d = _yield_for(quote, us_2y, bonds, history, us_2y_5d)
 
         spread = None
         if base_yield is not None and quote_yield is not None:
@@ -396,14 +394,32 @@ def _compute_macro_driver(macro_rows: Sequence[dict] | None, manual: dict) -> li
         if dgs10_latest is not None and dgs10_prior is not None
         else None
     )
-    if dgs10_change is None:
+    # VIX for indices.
+    vix_series = [row for row in macro_rows if _as_float(row.get("vixcls")) is not None]
+    vix_latest = _as_float(vix_series[-1].get("vixcls")) if vix_series else None
+    vix_prior = _as_float(vix_series[-6].get("vixcls")) if len(vix_series) >= 6 else vix_latest
+    vix_change = round(vix_latest - vix_prior, 2) if vix_latest is not None and vix_prior is not None else None
+
+    if dgs10_change is None and vix_change is None:
         idx_signal, idx_score = "NO DATA", 0
-    elif dgs10_change <= -cfg.SPREAD_CHANGE_BPS:
-        idx_signal, idx_score = "BULLISH · yields falling", 2
-    elif dgs10_change >= cfg.SPREAD_CHANGE_BPS:
-        idx_signal, idx_score = "BEARISH · yields rising", -2
     else:
-        idx_signal, idx_score = "NEUTRAL", 0
+        idx_score = 0
+        if dgs10_change is not None:
+            if dgs10_change <= -cfg.SPREAD_CHANGE_BPS:
+                idx_score += 2
+            elif dgs10_change >= cfg.SPREAD_CHANGE_BPS:
+                idx_score -= 2
+        if vix_change is not None:
+            if vix_change >= 3.0:
+                idx_score -= 1
+            elif vix_change <= -3.0:
+                idx_score += 1
+        if idx_score > 0:
+            idx_signal = "BULLISH · yields falling" if dgs10_change is not None and dgs10_change <= -cfg.SPREAD_CHANGE_BPS else "BULLISH · vol easing"
+        elif idx_score < 0:
+            idx_signal = "BEARISH · yields rising" if dgs10_change is not None and dgs10_change >= cfg.SPREAD_CHANGE_BPS else "BEARISH · vol rising"
+        else:
+            idx_signal = "NEUTRAL"
 
     # US 2Y + Fed liquidity for crypto.
     us2_series = [row for row in macro_rows if _as_float(row.get("dgs2")) is not None]
@@ -418,15 +434,16 @@ def _compute_macro_driver(macro_rows: Sequence[dict] | None, manual: dict) -> li
     liq_prior = None
     for row in macro_rows:
         walcl = _as_float(row.get("walcl"))
+        wtregen = _as_float(row.get("wtregen"))
         rrp = _as_float(row.get("rrpontsyd"))
         if walcl is not None:
-            liq = walcl - (rrp or 0.0)
+            liq = walcl - (wtregen or 0.0) - (rrp or 0.0)
             if liq_latest is None:
                 liq_latest = liq
             liq_prior = liq
     # use first/last available
     liq_series = [
-        _as_float(row.get("walcl")) - (_as_float(row.get("rrpontsyd")) or 0.0)
+        _as_float(row.get("walcl")) - (_as_float(row.get("wtregen")) or 0.0) - (_as_float(row.get("rrpontsyd")) or 0.0)
         for row in macro_rows
         if _as_float(row.get("walcl")) is not None
     ]
