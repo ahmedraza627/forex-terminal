@@ -88,8 +88,8 @@ export default function TerminalHeader({ data }: { data: Latest }) {
           }`}
           title={data.option_cut.label}
         >
-          {cutPassed ? "OPTIONS EXPIRED" : "OPTIONS LIVE"}
-          <span className="num">{cutLabel(data.option_cut.at_utc, now)}</span>
+          {cutPassed ? "NY CUT EXPIRED" : "NY CUT LIVE"}
+          <span className="num">{cutPassed ? "passed" : cutLabel(data.option_cut.at_utc, now)}</span>
         </span>
 
         <span
@@ -98,7 +98,7 @@ export default function TerminalHeader({ data }: { data: Latest }) {
           }`}
           title={stale.map((source) => `${source.name} ${source.status} (${source.age_days ?? "?"}d)`).join(" · ")}
         >
-          {fresh ? "Data live" : `Data stale · ${stale.length}`}
+          {fresh ? `Snapshot ${data.generated_at_pkt}` : `Stale feed · ${stale.length}`}
         </span>
 
         <span className="ml-auto">

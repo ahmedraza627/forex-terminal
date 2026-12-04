@@ -367,12 +367,12 @@ def _compute_macro_driver(macro_rows: Sequence[dict] | None, manual: dict) -> li
             signal, score = "BEARISH · real yield rising", -3
         else:
             signal, score = "NEUTRAL", 0
-        for symbol in ("XAUUSD", "XAGUSD"):
+        for symbol, driver in (("XAUUSD", "10Y REAL YIELD (XAU)"), ("XAGUSD", "10Y REAL YIELD (XAG)")):
             rows.append(
                 {
                     "symbol": symbol,
                     "pair": pair_label(symbol),
-                    "driver": "10Y REAL YIELD",
+                    "driver": driver,
                     "value": _round(latest, 2),
                     "change_bps_5d": change_bps,
                     "signal": signal,
@@ -380,12 +380,12 @@ def _compute_macro_driver(macro_rows: Sequence[dict] | None, manual: dict) -> li
                 }
             )
     else:
-        for symbol in ("XAUUSD", "XAGUSD"):
+        for symbol, driver in (("XAUUSD", "10Y REAL YIELD (XAU)"), ("XAGUSD", "10Y REAL YIELD (XAG)")):
             rows.append(
                 {
                     "symbol": symbol,
                     "pair": pair_label(symbol),
-                    "driver": "10Y REAL YIELD",
+                    "driver": driver,
                     "value": None,
                     "change_bps_5d": None,
                     "signal": "NO DATA",
@@ -565,9 +565,9 @@ def compute_positioning(cot_by_market: dict[str, Sequence[dict]]) -> dict:
 # Box 3 - real money flow (Price x OI x Volume)
 # ---------------------------------------------------------------------------
 QUADRANTS = {
-    ("up", "up"): ("STRONG ASLI BUYING", "REAL", 3),
+    ("up", "up"): ("STRONG BUYING", "REAL", 3),
     ("up", "down"): ("WEAK RALLY / SHORT COVERING", "FAKE", 0),
-    ("down", "up"): ("STRONG ASLI SELLING", "REAL", -3),
+    ("down", "up"): ("STRONG SELLING", "REAL", -3),
     ("down", "down"): ("SELLING EXHAUSTION", "FAKE", 0),
 }
 
@@ -654,7 +654,7 @@ def compute_money_flow(
             quadrant, verdict, score = QUADRANTS.get(
                 (price_dir, oi_dir), ("NO CLEAR FLOW", "—", 0)
             )
-        if quadrant == "STRONG ASLI BUYING" and not high_volume:
+        if quadrant == "STRONG BUYING" and not high_volume:
             quadrant = "SLOW ACCUMULATION"
             score = 2
 

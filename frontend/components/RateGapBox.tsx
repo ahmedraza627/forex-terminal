@@ -91,7 +91,7 @@ export default function RateGapBox({ data }: { data: Latest }) {
           </span>
         ))}
         <span className="ml-auto text-2xs text-desk-dim">
-          divergence = spot and spread disagree → fake move
+          XAU/XAG share the 10Y real-yield driver · divergence = spot and spread disagree → fake move
         </span>
       </div>
     </BoxFrame>

@@ -1,13 +1,13 @@
 {
   "schema_version": 3,
-  "generated_at_utc": "2026-12-03T21:10:00+00:00",
-  "generated_at_pkt": "2026-12-04 02:10:00 PKT",
+  "generated_at_utc": "2026-12-04T12:36:47+00:00",
+  "generated_at_pkt": "2026-12-04 17:36:47 PKT",
   "session_date": "2026-12-04",
-  "session_label": "OFF-HOURS",
-  "server_clock_pkt": "02:10:00",
+  "session_label": "NEW YORK",
+  "server_clock_pkt": "17:36:47",
   "freshness": {
     "status": "OK",
-    "as_of": "2026-12-04T02:10:00.543208+05:00",
+    "as_of": "2026-12-04T17:36:47.913862+05:00",
     "sources": [
       {
         "name": "2Y yield",
@@ -289,7 +289,7 @@
         {
           "symbol": "XAUUSD",
           "pair": "XAU/USD",
-          "driver": "10Y REAL YIELD",
+          "driver": "10Y REAL YIELD (XAU)",
           "value": 2.88,
           "change_bps_5d": 9.0,
           "signal": "BEARISH · real yield rising",
@@ -298,7 +298,7 @@
         {
           "symbol": "XAGUSD",
           "pair": "XAG/USD",
-          "driver": "10Y REAL YIELD",
+          "driver": "10Y REAL YIELD (XAG)",
           "value": 2.88,
           "change_bps_5d": 9.0,
           "signal": "BEARISH · real yield rising",
@@ -525,7 +525,7 @@
           "oi_dir": "up",
           "oi_basis": "wk",
           "deferred_oi_change": null,
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "verdict": "REAL",
           "score": -3,
           "as_of": "2026-12-03"
@@ -548,7 +548,7 @@
           "oi_dir": "up",
           "oi_basis": "wk",
           "deferred_oi_change": null,
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "verdict": "REAL",
           "score": -3,
           "as_of": "2026-12-03"
@@ -594,7 +594,7 @@
           "oi_dir": "up",
           "oi_basis": "wk",
           "deferred_oi_change": null,
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "verdict": "REAL",
           "score": -3,
           "as_of": "2026-12-03"
@@ -663,7 +663,7 @@
           "oi_dir": "up",
           "oi_basis": "wk",
           "deferred_oi_change": null,
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "verdict": "REAL",
           "score": -3,
           "as_of": "2026-12-03"
@@ -700,9 +700,9 @@
       "title": "TODAY'S OPTION MAGNETS",
       "subtitle": "Strikes with $1B+ / 2,500+ contracts inside 80 pips or 1.5x daily range.",
       "expiry_label": "10:00 AM NY / 8:00 PM PKT",
-      "cut_at_utc": "2026-12-03T15:00:00+00:00",
-      "cut_status": "EXPIRED",
-      "minutes_to_cut": -371,
+      "cut_at_utc": "2026-12-04T15:00:00+00:00",
+      "cut_status": "OPEN",
+      "minutes_to_cut": 143,
       "rows": [
         {
           "symbol": "EURUSD",
@@ -838,7 +838,7 @@
           "guard_tone": "normal",
           "score": -6,
           "verdict": "MILD SELL",
-          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Asli Selling. Sell rallies only.",
+          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Selling. Sell rallies only.",
           "components": {
             "rate_gap": -3,
             "positioning": 0,
@@ -867,7 +867,7 @@
           "guard_tone": "exhausted",
           "score": -3,
           "verdict": "NO TRADE / WAIT",
-          "reason": "STRONG SELL · Bullish Trend · Strong Asli Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
+          "reason": "STRONG SELL · Bullish Trend · Strong Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
           "components": {
             "rate_gap": -3,
             "positioning": 2,
@@ -925,7 +925,7 @@
           "guard_tone": "normal",
           "score": -3,
           "verdict": "NO TRADE / WAIT",
-          "reason": "FAKE MOVE / DIVERGENCE · Extreme Short / Oversold · Strong Asli Selling. No edge — wait for London/NY.",
+          "reason": "FAKE MOVE / DIVERGENCE · Extreme Short / Oversold · Strong Selling. No edge — wait for London/NY.",
           "components": {
             "rate_gap": 0,
             "positioning": 0,
@@ -1012,7 +1012,7 @@
           "guard_tone": "exhausted",
           "score": -3,
           "verdict": "NO TRADE / WAIT",
-          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Asli Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
+          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
           "components": {
             "rate_gap": -3,
             "positioning": 0,
@@ -1057,9 +1057,9 @@
           "pair": "EUR/USD",
           "score": -6,
           "verdict": "MILD SELL",
-          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Asli Selling. Sell rallies only.",
+          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Selling. Sell rallies only.",
           "guard": null,
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "components": {
             "rate_gap": -3,
             "positioning": 0,
@@ -1072,9 +1072,9 @@
           "pair": "GBP/USD",
           "score": -3,
           "verdict": "NO TRADE / WAIT",
-          "reason": "STRONG SELL · Bullish Trend · Strong Asli Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
+          "reason": "STRONG SELL · Bullish Trend · Strong Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
           "guard": "Range exhausted — do not chase.",
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "components": {
             "rate_gap": -3,
             "positioning": 2,
@@ -1102,9 +1102,9 @@
           "pair": "AUD/USD",
           "score": -3,
           "verdict": "NO TRADE / WAIT",
-          "reason": "FAKE MOVE / DIVERGENCE · Extreme Short / Oversold · Strong Asli Selling. No edge — wait for London/NY.",
+          "reason": "FAKE MOVE / DIVERGENCE · Extreme Short / Oversold · Strong Selling. No edge — wait for London/NY.",
           "guard": null,
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "components": {
             "rate_gap": 0,
             "positioning": 0,
@@ -1147,9 +1147,9 @@
           "pair": "NZD/USD",
           "score": -3,
           "verdict": "NO TRADE / WAIT",
-          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Asli Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
+          "reason": "STRONG SELL · Extreme Short / Oversold · Strong Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
           "guard": "Range exhausted — do not chase.",
-          "quadrant": "STRONG ASLI SELLING",
+          "quadrant": "STRONG SELLING",
           "components": {
             "rate_gap": -3,
             "positioning": 0,
@@ -1181,9 +1181,9 @@
       "pair": "EUR/USD",
       "score": -6,
       "verdict": "MILD SELL",
-      "reason": "STRONG SELL · Extreme Short / Oversold · Strong Asli Selling. Sell rallies only.",
+      "reason": "STRONG SELL · Extreme Short / Oversold · Strong Selling. Sell rallies only.",
       "guard": null,
-      "quadrant": "STRONG ASLI SELLING",
+      "quadrant": "STRONG SELLING",
       "components": {
         "rate_gap": -3,
         "positioning": 0,
@@ -1196,9 +1196,9 @@
       "pair": "GBP/USD",
       "score": -3,
       "verdict": "NO TRADE / WAIT",
-      "reason": "STRONG SELL · Bullish Trend · Strong Asli Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
+      "reason": "STRONG SELL · Bullish Trend · Strong Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
       "guard": "Range exhausted — do not chase.",
-      "quadrant": "STRONG ASLI SELLING",
+      "quadrant": "STRONG SELLING",
       "components": {
         "rate_gap": -3,
         "positioning": 2,
@@ -1226,9 +1226,9 @@
       "pair": "AUD/USD",
       "score": -3,
       "verdict": "NO TRADE / WAIT",
-      "reason": "FAKE MOVE / DIVERGENCE · Extreme Short / Oversold · Strong Asli Selling. No edge — wait for London/NY.",
+      "reason": "FAKE MOVE / DIVERGENCE · Extreme Short / Oversold · Strong Selling. No edge — wait for London/NY.",
       "guard": null,
-      "quadrant": "STRONG ASLI SELLING",
+      "quadrant": "STRONG SELLING",
       "components": {
         "rate_gap": 0,
         "positioning": 0,
@@ -1271,9 +1271,9 @@
       "pair": "NZD/USD",
       "score": -3,
       "verdict": "NO TRADE / WAIT",
-      "reason": "STRONG SELL · Extreme Short / Oversold · Strong Asli Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
+      "reason": "STRONG SELL · Extreme Short / Oversold · Strong Selling. No edge — wait for London/NY. Range exhausted — do not chase.",
       "guard": "Range exhausted — do not chase.",
-      "quadrant": "STRONG ASLI SELLING",
+      "quadrant": "STRONG SELLING",
       "components": {
         "rate_gap": -3,
         "positioning": 0,
@@ -1303,9 +1303,9 @@
     "samples": 8
   },
   "option_cut": {
-    "at_utc": "2026-12-03T15:00:00+00:00",
-    "status": "EXPIRED",
-    "minutes": -371,
+    "at_utc": "2026-12-04T15:00:00+00:00",
+    "status": "OPEN",
+    "minutes": 143,
     "label": "10:00 AM NY / 8:00 PM PKT"
   },
   "data_status": {

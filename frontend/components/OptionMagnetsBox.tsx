@@ -150,44 +150,46 @@ export default function OptionMagnetsBox({ data }: { data: Latest }) {
           </button>
         }
       >
-        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-          {rows.map((row) => (
-            <div key={row.symbol} className="rounded border border-desk-line bg-white/[0.015] px-2 py-1">
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="num text-2xs font-semibold text-desk-text">{row.pair}</span>
-                <span className="num text-2xs text-desk-dim">
-                  {row.spot ?? "—"} · {row.magnet_count} live
-                </span>
-              </div>
-              {row.magnets.length === 0 ? (
-                <button
-                  type="button"
-                  onClick={startEdit}
-                  className="mt-0.5 text-left text-2xs text-desk-dim underline decoration-dotted underline-offset-2 hover:text-info"
-                >
-                  {expired ? "10:00 NY cut passed — strikes expired" : "Paste today's $1B+ strikes"}
-                </button>
-              ) : (
-                <div className="mt-0.5 flex flex-wrap gap-1">
-                  {row.magnets.map((strike) => (
-                    <span
-                      key={`${strike.strike}-${strike.tag}`}
-                      className={`chip ${tagTone(strike.tag ?? "")}`}
-                      title={`${strike.tag} · ${strike.notional_b !== null ? `$${strike.notional_b}B` : `${strike.contracts} contracts`}`}
-                    >
-                      <span className="num text-desk-text">{strike.strike}</span>
-                      <span className="num">
-                        {strike.distance_pips === null
-                          ? ""
-                          : `${strike.distance_pips > 0 ? "+" : ""}${strike.distance_pips}${row.unit === "pts" ? "pt" : "p"}`}
-                      </span>
-                    </span>
-                  ))}
+        {expired || totalMagnets === 0 ? (
+          <p className="text-2xs text-desk-dim">
+            {expired
+              ? "No live strikes — NY cut passed (10:00 NY). Paste strikes for the next session."
+              : "No live strikes yet — paste today's $1B+ strikes (Quick edit)."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            {rows.map((row) => (
+              <div key={row.symbol} className="rounded border border-desk-line bg-white/[0.015] px-2 py-1">
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="num text-2xs font-semibold text-desk-text">{row.pair}</span>
+                  <span className="num text-2xs text-desk-dim">
+                    {row.spot ?? "—"} · {row.magnet_count} live
+                  </span>
                 </div>
-              )}
-            </div>
-          ))}
-        </div>
+                {row.magnets.length === 0 ? (
+                  <span className="mt-0.5 text-2xs text-desk-dim">—</span>
+                ) : (
+                  <div className="mt-0.5 flex flex-wrap gap-1">
+                    {row.magnets.map((strike) => (
+                      <span
+                        key={`${strike.strike}-${strike.tag}`}
+                        className={`chip ${tagTone(strike.tag ?? "")}`}
+                        title={`${strike.tag} · ${strike.notional_b !== null ? `$${strike.notional_b}B` : `${strike.contracts} contracts`}`}
+                      >
+                        <span className="num text-desk-text">{strike.strike}</span>
+                        <span className="num">
+                          {strike.distance_pips === null
+                            ? ""
+                            : `${strike.distance_pips > 0 ? "+" : ""}${strike.distance_pips}${row.unit === "pts" ? "pt" : "p"}`}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         <p className="mt-1 text-2xs text-desk-dim">
           {totalMagnets} active · $1B+ / 2,500+ contracts · within 80 pips or 1.5× range · cut 10:00 NY.
         </p>

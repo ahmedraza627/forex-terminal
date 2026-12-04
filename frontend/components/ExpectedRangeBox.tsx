@@ -77,12 +77,17 @@ export default function ExpectedRangeBox({ data }: { data: Latest }) {
             score = Math.sign(score) * Math.min(Math.abs(score), 3);
           }
           const verdict = hasOverride ? verdictFor(score) : row.verdict;
+          const standAside = verdict === "NO TRADE / WAIT" || guard.tone === "exhausted";
 
           return (
             <div key={row.symbol} className="rounded border border-desk-line bg-white/[0.015] px-2.5 py-1.5">
               <div className="flex items-baseline justify-between gap-1">
                 <span className="num text-xs font-semibold text-desk-text">{row.pair}</span>
-                <span className={`chip ${verdictTone(verdict)}`}>{verdict}</span>
+                {standAside ? (
+                  <span className="chip border-short/50 bg-short/10 text-short font-semibold">DO NOT TRADE / STAND ASIDE</span>
+                ) : (
+                  <span className={`chip ${verdictTone(verdict)}`}>{verdict}</span>
+                )}
               </div>
 
               <div className="mt-1 flex items-baseline justify-between">
@@ -99,15 +104,16 @@ export default function ExpectedRangeBox({ data }: { data: Latest }) {
                 {low ?? "—"} – {high ?? "—"}
               </div>
 
-              <div className="mt-1 flex items-center justify-between gap-1">
+              <div className="mt-1.5">
                 <span className={`chip ${guard.tone}`} title={`intraday ${row.intraday_units ?? "—"} ${row.unit}`}>
                   {guard.label}
                 </span>
-                <span className="num text-2xs text-desk-dim">
-                  {iv === null ? "no vol" : `${iv.toFixed(1)}%`}
-                  <span className={`ml-1 chip ${source === "IV" ? "border-info/30 text-info" : "border-desk-soft text-desk-dim"}`}>
-                    {source ?? "—"}
-                  </span>
+              </div>
+
+              <div className="mt-1 num text-2xs text-desk-dim">
+                {iv === null ? "no vol" : `${iv.toFixed(1)}%`}
+                <span className={`ml-1 chip ${source === "IV" ? "border-info/30 text-info" : "border-desk-soft text-desk-dim"}`}>
+                  {source ?? "—"}
                 </span>
               </div>
             </div>

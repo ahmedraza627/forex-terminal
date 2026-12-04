@@ -209,7 +209,7 @@ def test_money_flow_four_quadrants_and_volume_matrix():
     box = five_box.compute_money_flow(futures, {})
     rows = {row["symbol"]: row for row in box["rows"]}
 
-    assert rows["EURUSD"]["quadrant"] == "STRONG ASLI BUYING"
+    assert rows["EURUSD"]["quadrant"] == "STRONG BUYING"
     assert rows["EURUSD"]["verdict"] == "REAL"
     assert rows["EURUSD"]["score"] == 3
     assert rows["EURUSD"]["volume_ratio"] == 1.5
@@ -223,7 +223,7 @@ def test_money_flow_four_quadrants_and_volume_matrix():
     assert rows["AUDUSD"]["verdict"] == "FAKE"
     assert rows["AUDUSD"]["score"] == 0
 
-    assert rows["NZDUSD"]["quadrant"] == "STRONG ASLI SELLING"
+    assert rows["NZDUSD"]["quadrant"] == "STRONG SELLING"
     assert rows["NZDUSD"]["score"] == -3
 
     assert rows["XAUUSD"]["quadrant"] == "SELLING EXHAUSTION"
@@ -243,7 +243,7 @@ def test_money_flow_normalises_inverse_futures_quotes():
     assert row["price"] == 160.0
     assert row["price_chg_pct"] < 0
     assert row["price_dir"] == "down"
-    assert row["quadrant"] == "STRONG ASLI SELLING"
+    assert row["quadrant"] == "STRONG SELLING"
 
 
 def test_money_flow_falls_back_to_weekly_cot_open_interest():
@@ -410,7 +410,7 @@ def _fake_boxes(s1=3, s2=2, s3=3, magnet=1.0830, guard="normal"):
         ]
     }
     money_flow = {
-        "rows": [{"symbol": "EURUSD", "score": s3, "quadrant": "STRONG ASLI BUYING"}]
+        "rows": [{"symbol": "EURUSD", "score": s3, "quadrant": "STRONG BUYING"}]
     }
     option_magnets = {
         "rows": [
