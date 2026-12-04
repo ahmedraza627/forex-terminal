@@ -38,14 +38,14 @@ function moodTone(label: string): string {
 }
 
 function cutLabel(cutAtUtc: string, now: Date | null): string {
-  if (!now) return "cut —";
+  if (!now) return "—";
   const target = new Date(cutAtUtc).getTime();
-  if (Number.isNaN(target)) return "cut —";
+  if (Number.isNaN(target)) return "—";
   const minutes = Math.round((target - now.getTime()) / 60000);
-  if (minutes <= 0) return "cut passed";
+  if (minutes <= 0) return "passed";
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return h > 0 ? `cut ${h}h ${String(m).padStart(2, "0")}m` : `cut ${m}m`;
+  return h > 0 ? `${h}H ${String(m).padStart(2, "0")}M` : `${m}M`;
 }
 
 export default function TerminalHeader({ data }: { data: Latest }) {
@@ -89,7 +89,7 @@ export default function TerminalHeader({ data }: { data: Latest }) {
           title={data.option_cut.label}
         >
           {cutPassed ? "NY CUT EXPIRED" : "NY CUT LIVE"}
-          <span className="num">{cutPassed ? "passed" : cutLabel(data.option_cut.at_utc, now)}</span>
+          <span className="num">{cutPassed ? "· passed" : `· ${cutLabel(data.option_cut.at_utc, now)}`}</span>
         </span>
 
         <span

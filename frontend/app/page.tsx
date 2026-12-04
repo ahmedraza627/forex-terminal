@@ -1,6 +1,4 @@
-import ExpectedRangeBox from "@/components/ExpectedRangeBox";
 import MoneyFlowBox from "@/components/MoneyFlowBox";
-import OptionMagnetsBox from "@/components/OptionMagnetsBox";
 import PositioningBox from "@/components/PositioningBox";
 import RateGapBox from "@/components/RateGapBox";
 import TerminalHeader from "@/components/TerminalHeader";
@@ -38,8 +36,6 @@ export default function DeskPage() {
           <RateGapBox data={data} />
           <PositioningBox data={data} />
           <MoneyFlowBox data={data} />
-          <OptionMagnetsBox data={data} />
-          <ExpectedRangeBox data={data} />
         </div>
 
         <footer className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-desk-line pt-1.5 text-2xs text-desk-dim">

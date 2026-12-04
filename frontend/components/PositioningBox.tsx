@@ -31,9 +31,16 @@ export default function PositioningBox({ data }: { data: Latest }) {
             <div className="flex items-baseline justify-between gap-1">
               <span className="num text-2xs font-semibold text-desk-text">
                 {row.pair}
-                {row.inverted ? <span className="ml-1 font-normal text-desk-dim">inv</span> : null}
+                {row.inverted ? (
+                  <span
+                    className="ml-1 font-normal text-desk-dim"
+                    title="Inverted scale: index is flipped for USD-quoted pairs (JPY/CAD/CHF). 0% = USD crowded long / base extreme short."
+                  >
+                    inv (inverted)
+                  </span>
+                ) : null}
               </span>
-              <span className={`chip ${statusTone(row)}`}>{row.status}</span>
+              <span className={`chip ${statusTone(row)}`}>{row.status}{row.inverted ? " (inv)" : ""}</span>
             </div>
 
             <div className="mt-1 flex items-center gap-1.5">
@@ -70,7 +77,7 @@ export default function PositioningBox({ data }: { data: Latest }) {
         ))}
       </div>
       <p className="mt-1 text-2xs text-desk-dim">
-        0–20 extreme short · 21–45 bearish · 46–54 neutral · 55–79 bullish · 80–100 extreme long.
+        0–20 extreme short · 21–45 bearish · 46–54 neutral · 55–79 bullish · 80–100 extreme long. inv = scale flipped for USD-quoted pairs (JPY/CAD/CHF); on those, 0% reads as USD crowded long.
       </p>
     </BoxFrame>
   );
