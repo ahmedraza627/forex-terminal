@@ -151,7 +151,7 @@ def test_cot_index_bands_and_scores():
 
     assert rows["AUDUSD"]["status"] == "NEUTRAL / MIXED"
     assert rows["AUDUSD"]["score"] == 0
-    assert len(box["rows"]) == 8
+    assert len(box["rows"]) == 17
 
 
 def test_cot_index_inverts_usd_base_pairs():
@@ -517,8 +517,8 @@ def test_snapshot_contains_all_five_boxes_and_verdicts(tmp_path, monkeypatch):
         "option_magnets",
         "expected_range",
     ]
-    assert len(snapshot["markets"]) == 8
-    assert len(snapshot["verdicts"]) == 8
+    assert len(snapshot["markets"]) == 17
+    assert len(snapshot["verdicts"]) == 17
     assert snapshot["mood"]["label"] in ("USD STRONG", "USD WEAK", "MIXED")
     assert snapshot["option_cut"]["status"] in ("OPEN", "EXPIRED")
     assert snapshot["freshness"]["status"] in ("OK", "STALE")

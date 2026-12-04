@@ -166,6 +166,91 @@ MAIN_ASSETS = [
         "unit": "pts",
         "secondary": False,
     },
+    {
+        "symbol": "NG",
+        "name": "Natural Gas",
+        "class": "ENERGY",
+        "base": "NG",
+        "quote": "USD",
+        "cot": "NG",
+        "cot_code": "023651",
+        "cot_report": "DISAGG",
+        "futures": "NG=F",
+        "bond_currency": None,
+        "macro_driver": "term_structure",
+        "pip_size": 0.001,
+        "decimals": 3,
+        "unit": "pts",
+        "secondary": False,
+    },
+    {
+        "symbol": "HG",
+        "name": "Copper",
+        "class": "METAL",
+        "base": "HG",
+        "quote": "USD",
+        "cot": "HG",
+        "cot_code": "085692",
+        "cot_report": "DISAGG",
+        "futures": "HG=F",
+        "bond_currency": None,
+        "macro_driver": "term_structure",
+        "pip_size": 0.0005,
+        "decimals": 4,
+        "unit": "pts",
+        "secondary": False,
+    },
+    {
+        "symbol": "NAS100",
+        "name": "Nasdaq 100",
+        "class": "INDEX",
+        "base": "NAS100",
+        "quote": "USD",
+        "cot": None,
+        "cot_code": None,
+        "cot_report": None,
+        "futures": "NQ=F",
+        "bond_currency": None,
+        "macro_driver": "index",
+        "pip_size": 1.0,
+        "decimals": 2,
+        "unit": "pts",
+        "secondary": False,
+    },
+    {
+        "symbol": "SP500",
+        "name": "S&P 500",
+        "class": "INDEX",
+        "base": "SP500",
+        "quote": "USD",
+        "cot": None,
+        "cot_code": None,
+        "cot_report": None,
+        "futures": "ES=F",
+        "bond_currency": None,
+        "macro_driver": "index",
+        "pip_size": 1.0,
+        "decimals": 2,
+        "unit": "pts",
+        "secondary": False,
+    },
+    {
+        "symbol": "UK100",
+        "name": "FTSE 100",
+        "class": "INDEX",
+        "base": "UK100",
+        "quote": "USD",
+        "cot": None,
+        "cot_code": None,
+        "cot_report": None,
+        "futures": "Z=F",
+        "bond_currency": None,
+        "macro_driver": "index",
+        "pip_size": 1.0,
+        "decimals": 2,
+        "unit": "pts",
+        "secondary": False,
+    },
 ]
 
 SECONDARY_ASSETS = [
@@ -184,7 +269,7 @@ SECONDARY_ASSETS = [
         "pip_size": 0.01,
         "decimals": 3,
         "unit": "pts",
-        "secondary": True,
+        "secondary": False,
     },
     {
         "symbol": "CL",
@@ -201,7 +286,7 @@ SECONDARY_ASSETS = [
         "pip_size": 0.01,
         "decimals": 2,
         "unit": "pts",
-        "secondary": True,
+        "secondary": False,
     },
     {
         "symbol": "BTCUSD",
@@ -217,7 +302,7 @@ SECONDARY_ASSETS = [
         "pip_size": 1.0,
         "decimals": 0,
         "unit": "pts",
-        "secondary": True,
+        "secondary": False,
     },
     {
         "symbol": "ETHUSD",
@@ -233,14 +318,14 @@ SECONDARY_ASSETS = [
         "pip_size": 0.1,
         "decimals": 1,
         "unit": "pts",
-        "secondary": True,
+        "secondary": False,
     },
 ]
 
 # The dashboard shows MAIN_ASSETS; secondary assets are configured and synced
 # only when promoted by setting secondary=False above.
 ALL_ASSETS = MAIN_ASSETS + SECONDARY_ASSETS
-PAIRS = MAIN_ASSETS
+PAIRS = ALL_ASSETS
 ASSET_MAP = {asset["symbol"]: asset for asset in ALL_ASSETS}
 PAIR_MAP = ASSET_MAP
 FX_PAIRS = [asset for asset in MAIN_ASSETS if asset.get("bond_currency")]
@@ -440,3 +525,36 @@ USER_AGENT = (
 
 HTTP_TIMEOUT = 25
 HTTP_RETRIES = 3
+
+_GROUP_MAP = {
+    "EURUSD": "FX", "GBPUSD": "FX", "USDJPY": "FX", "AUDUSD": "FX",
+    "USDCAD": "FX", "USDCHF": "FX", "NZDUSD": "FX",
+    "XAUUSD": "COMMODITY", "XAGUSD": "COMMODITY", "CL": "COMMODITY",
+    "NG": "COMMODITY", "HG": "COMMODITY",
+    "NAS100": "INDEX", "SP500": "INDEX", "UK100": "INDEX",
+    "BTCUSD": "CRYPTO", "ETHUSD": "CRYPTO",
+}
+_MACRO_DRIVER_MAP = {
+    "XAUUSD": "real_yield", "XAGUSD": "real_yield",
+    "CL": "term_structure", "NG": "term_structure", "HG": "term_structure",
+    "NAS100": "index", "SP500": "index", "UK100": "index",
+    "BTCUSD": "crypto", "ETHUSD": "crypto",
+}
+for _asset in ALL_ASSETS:
+    _asset.setdefault("group", _GROUP_MAP.get(_asset["symbol"], "FX"))
+    _asset.setdefault("macro_driver", _MACRO_DRIVER_MAP.get(_asset["symbol"]))
+
+# Spot price symbols for all 17 assets.
+INTERMARKET_SYMBOLS.update({
+    "NG": "NG=F",
+    "HG": "HG=F",
+    "NAS100": "^NDX",
+    "SP500": "^GSPC",
+    "UK100": "^FTSE",
+})
+# Futures symbols already derived from assets.
+# COT codes for new commodities.
+COT_CODES.setdefault("NG", {"code": "023651", "report": "DISAGG", "name": "NATURAL GAS"})
+COT_CODES.setdefault("HG", {"code": "085692", "report": "DISAGG", "name": "COPPER"})
+COT_MARKETS.setdefault("NG", "NATURAL GAS")
+COT_MARKETS.setdefault("HG", "COPPER")

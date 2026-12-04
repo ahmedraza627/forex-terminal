@@ -40,11 +40,21 @@ def _as_float(value: Any) -> float | None:
 
 
 def pair_label(symbol: str) -> str:
-    if symbol in ("XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "NZDUSD"):
-        return f"{symbol[:3]}/{symbol[3:]}"
     if symbol == "CL":
         return "WTI/USD"
-    return f"{symbol[:3]}/{symbol[3:]}"
+    if symbol == "NG":
+        return "NG/USD"
+    if symbol == "HG":
+        return "HG/USD"
+    if symbol == "NAS100":
+        return "NAS100"
+    if symbol == "SP500":
+        return "SP500"
+    if symbol == "UK100":
+        return "UK100"
+    if len(symbol) == 6:
+        return f"{symbol[:3]}/{symbol[3:]}"
+    return symbol
 
 
 def pair_spec(symbol: str) -> dict | None:
@@ -206,7 +216,7 @@ def _yield_for(currency: str, us_2y: float | None, bonds: dict, history: dict | 
         value = _as_float(us_2y)
         source = "FRED" if value is not None else None
     if value is None:
-        source = None
+        source = "[FEED DELAYED]" if currency != "USD" else None
 
     five_day = None
     if history:
@@ -350,74 +360,163 @@ def compute_rate_gap(
 
 
 def _compute_macro_driver(macro_rows: Sequence[dict] | None, manual: dict) -> list[dict]:
-    """Gold/silver real-yield driver and the WTI forward curve."""
+    """Macro driver rows for every non-FX asset."""
     macro_rows = macro_rows or []
-    real_series = [row for row in macro_rows if _as_float(row.get("dfii10")) is not None]
     rows: list[dict] = []
+    manual_pairs = manual.get("pairs") or {}
 
-    if real_series:
-        latest = _as_float(real_series[-1].get("dfii10"))
-        prior = _as_float(real_series[-6].get("dfii10")) if len(real_series) >= 6 else latest
-        change_bps = round((latest - prior) * 100.0, 1) if latest is not None and prior is not None else None
-        if change_bps is None:
-            signal, score = "NO DATA", 0
-        elif change_bps <= -cfg.SPREAD_CHANGE_BPS:
-            signal, score = "BULLISH · real yield falling", 3
-        elif change_bps >= cfg.SPREAD_CHANGE_BPS:
-            signal, score = "BEARISH · real yield rising", -3
-        else:
-            signal, score = "NEUTRAL", 0
-        for symbol, driver in (("XAUUSD", "10Y REAL YIELD (XAU)"), ("XAGUSD", "10Y REAL YIELD (XAG)")):
-            rows.append(
-                {
-                    "symbol": symbol,
-                    "pair": pair_label(symbol),
-                    "driver": driver,
-                    "value": _round(latest, 2),
-                    "change_bps_5d": change_bps,
-                    "signal": signal,
-                    "score": score,
-                }
-            )
-    else:
-        for symbol, driver in (("XAUUSD", "10Y REAL YIELD (XAU)"), ("XAGUSD", "10Y REAL YIELD (XAG)")):
-            rows.append(
-                {
-                    "symbol": symbol,
-                    "pair": pair_label(symbol),
-                    "driver": driver,
-                    "value": None,
-                    "change_bps_5d": None,
-                    "signal": "NO DATA",
-                    "score": 0,
-                }
-            )
-
-    oil = (manual.get("pairs") or {}).get("CL") or {}
-    front = _as_float(oil.get("front_price"))
-    forward = _as_float(oil.get("forward_3m"))
-    if front is not None and forward is not None:
-        if front > forward:
-            signal, score = "BACKWARDATION · bullish", 2
-        elif front < forward:
-            signal, score = "CONTANGO · bearish", -2
-        else:
-            signal, score = "FLAT CURVE", 0
-        value = round(front, 2)
-    else:
-        signal, score, value = "NO CURVE DATA", 0, None
-
-    rows.append(
-        {
-            "symbol": "CL",
-            "pair": pair_label("CL"),
-            "driver": "FRONT vs 3M",
-            "value": value,
-            "change_bps_5d": None,
-            "signal": signal,
-            "score": score,
-        }
+    # Gold / silver: US 10Y real yield (DFII10).
+    real_series = [row for row in macro_rows if _as_float(row.get("dfii10")) is not None]
+    real_latest = _as_float(real_series[-1].get("dfii10")) if real_series else None
+    real_prior = (
+        _as_float(real_series[-6].get("dfii10")) if len(real_series) >= 6 else real_latest
     )
+    real_change = (
+        round((real_latest - real_prior) * 100.0, 1)
+        if real_latest is not None and real_prior is not None
+        else None
+    )
+    if real_change is None:
+        real_signal, real_score = "NO DATA", 0
+    elif real_change <= -cfg.SPREAD_CHANGE_BPS:
+        real_signal, real_score = "BULLISH · real yield falling", 3
+    elif real_change >= cfg.SPREAD_CHANGE_BPS:
+        real_signal, real_score = "BEARISH · real yield rising", -3
+    else:
+        real_signal, real_score = "NEUTRAL", 0
+
+    # US 10Y nominal (DGS10) 5-day change for indices.
+    dgs10_series = [row for row in macro_rows if _as_float(row.get("dgs10")) is not None]
+    dgs10_latest = _as_float(dgs10_series[-1].get("dgs10")) if dgs10_series else None
+    dgs10_prior = (
+        _as_float(dgs10_series[-6].get("dgs10")) if len(dgs10_series) >= 6 else dgs10_latest
+    )
+    dgs10_change = (
+        round((dgs10_latest - dgs10_prior) * 100.0, 1)
+        if dgs10_latest is not None and dgs10_prior is not None
+        else None
+    )
+    if dgs10_change is None:
+        idx_signal, idx_score = "NO DATA", 0
+    elif dgs10_change <= -cfg.SPREAD_CHANGE_BPS:
+        idx_signal, idx_score = "BULLISH · yields falling", 2
+    elif dgs10_change >= cfg.SPREAD_CHANGE_BPS:
+        idx_signal, idx_score = "BEARISH · yields rising", -2
+    else:
+        idx_signal, idx_score = "NEUTRAL", 0
+
+    # US 2Y + Fed liquidity for crypto.
+    us2_series = [row for row in macro_rows if _as_float(row.get("dgs2")) is not None]
+    us2_latest = _as_float(us2_series[-1].get("dgs2")) if us2_series else None
+    us2_prior = _as_float(us2_series[-6].get("dgs2")) if len(us2_series) >= 6 else us2_latest
+    us2_change = (
+        round((us2_latest - us2_prior) * 100.0, 1)
+        if us2_latest is not None and us2_prior is not None
+        else None
+    )
+    liq_latest = None
+    liq_prior = None
+    for row in macro_rows:
+        walcl = _as_float(row.get("walcl"))
+        rrp = _as_float(row.get("rrpontsyd"))
+        if walcl is not None:
+            liq = walcl - (rrp or 0.0)
+            if liq_latest is None:
+                liq_latest = liq
+            liq_prior = liq
+    # use first/last available
+    liq_series = [
+        _as_float(row.get("walcl")) - (_as_float(row.get("rrpontsyd")) or 0.0)
+        for row in macro_rows
+        if _as_float(row.get("walcl")) is not None
+    ]
+    if liq_series:
+        liq_latest = liq_series[-1]
+        liq_prior = liq_series[-6] if len(liq_series) >= 6 else liq_series[0]
+    liq_change = (
+        round(liq_latest - liq_prior, 1) if liq_latest is not None and liq_prior is not None else None
+    )
+    if us2_change is None and liq_change is None:
+        crypto_signal, crypto_score = "NO DATA", 0
+    else:
+        score = 0
+        if us2_change is not None and us2_change <= -cfg.SPREAD_CHANGE_BPS:
+            score += 2
+        elif us2_change is not None and us2_change >= cfg.SPREAD_CHANGE_BPS:
+            score -= 2
+        if liq_change is not None and liq_change > 0:
+            score += 1
+        elif liq_change is not None and liq_change < 0:
+            score -= 1
+        crypto_signal = "BULLISH" if score > 0 else ("BEARISH" if score < 0 else "NEUTRAL")
+        crypto_score = _clamp(score, -3, 3)
+
+    for pair in cfg.PAIRS:
+        symbol = pair["symbol"]
+        driver_type = pair.get("macro_driver")
+        if driver_type is None:
+            continue
+        if driver_type == "real_yield":
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "pair": pair_label(symbol),
+                    "driver": "10Y REAL YIELD",
+                    "value": _round(real_latest, 2),
+                    "change_bps_5d": real_change,
+                    "signal": real_signal,
+                    "score": real_score,
+                }
+            )
+        elif driver_type in ("term_structure", "oil_curve"):
+            entry = manual_pairs.get(symbol) or {}
+            front = _as_float(entry.get("front_price"))
+            forward = _as_float(entry.get("forward_3m"))
+            if front is not None and forward is not None:
+                if front > forward:
+                    sig, sc = "BACKWARDATION · bullish", 2
+                elif front < forward:
+                    sig, sc = "CONTANGO · bearish", -2
+                else:
+                    sig, sc = "FLAT CURVE", 0
+                value = round(front, 2)
+            else:
+                sig, sc, value = "NO CURVE DATA", 0, None
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "pair": pair_label(symbol),
+                    "driver": "FRONT vs 3M",
+                    "value": value,
+                    "change_bps_5d": None,
+                    "signal": sig,
+                    "score": sc,
+                }
+            )
+        elif driver_type == "index":
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "pair": pair_label(symbol),
+                    "driver": "DGS10 + VIX",
+                    "value": _round(dgs10_latest, 2),
+                    "change_bps_5d": dgs10_change,
+                    "signal": idx_signal,
+                    "score": idx_score,
+                }
+            )
+        elif driver_type == "crypto":
+            rows.append(
+                {
+                    "symbol": symbol,
+                    "pair": pair_label(symbol),
+                    "driver": "DGS2 + LIQUIDITY",
+                    "value": _round(us2_latest, 2),
+                    "change_bps_5d": us2_change,
+                    "signal": crypto_signal,
+                    "score": crypto_score,
+                }
+            )
     return rows
 
 
@@ -459,7 +558,7 @@ def compute_positioning(cot_by_market: dict[str, Sequence[dict]]) -> dict:
     rows = []
     report_date = None
 
-    for pair in cfg.MAIN_ASSETS:
+    for pair in cfg.PAIRS:
         symbol = pair["symbol"]
         market = pair["cot"]
         history = [row for row in (cot_by_market.get(market) or []) if _cot_net(row) is not None]
@@ -581,7 +680,7 @@ def compute_money_flow(
     cot_by_market: dict[str, Sequence[dict]],
 ) -> dict:
     rows = []
-    for pair in cfg.MAIN_ASSETS:
+    for pair in cfg.PAIRS:
         symbol = pair["symbol"]
         history = [row for row in (futures.get(symbol) or []) if _as_float(row.get("price")) is not None]
         latest = history[-1] if history else {}
@@ -837,7 +936,7 @@ def compute_expected_range(
     pairs = manual.get("pairs") or {}
     rows = []
 
-    for pair in cfg.MAIN_ASSETS:
+    for pair in cfg.PAIRS:
         symbol = pair["symbol"]
         spot = _as_float(spots.get(symbol))
         history = price_history.get(symbol) or []
@@ -970,7 +1069,7 @@ def compute_verdicts(
     ranges = {row["symbol"]: row for row in expected_range.get("rows", [])}
 
     verdicts: list[dict] = []
-    for pair in cfg.MAIN_ASSETS:
+    for pair in cfg.PAIRS:
         symbol = pair["symbol"]
         pos_row = pos.get(symbol, {})
         flow_row = flow.get(symbol, {})

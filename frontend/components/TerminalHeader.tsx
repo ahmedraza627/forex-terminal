@@ -69,7 +69,7 @@ export default function TerminalHeader({ data }: { data: Latest }) {
           PURE FOREX INSTITUTIONAL TERMINAL
         </h1>
 
-        <span className={`chip ${moodTone(data.mood.label)}`} title="Average USD bias across all eight assets">
+        <span className={`chip ${moodTone(data.mood.label)}`} title="Average USD bias across all 17 assets">
           {data.mood.label}
           <span className="num">{data.mood.usd_score > 0 ? "+" : ""}{data.mood.usd_score.toFixed(2)}</span>
         </span>

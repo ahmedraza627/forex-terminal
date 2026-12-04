@@ -2,6 +2,7 @@ import MoneyFlowBox from "@/components/MoneyFlowBox";
 import PositioningBox from "@/components/PositioningBox";
 import RateGapBox from "@/components/RateGapBox";
 import TerminalHeader from "@/components/TerminalHeader";
+import VerdictTabs from "@/components/VerdictTabs";
 import { getLatest } from "@/lib/data";
 
 export const dynamic = "force-static";
@@ -37,6 +38,12 @@ export default function DeskPage() {
           <PositioningBox data={data} />
           <MoneyFlowBox data={data} />
         </div>
+
+        <p className="mt-2 text-2xs text-desk-dim">
+          Rate gap: 2Y base-minus-quote spread and 5-day shift. Positioning: 52-week COT index (inverted for USD/JPY, USD/CAD, USD/CHF). Money flow: price x open interest x volume quadrant.
+        </p>
+
+        <VerdictTabs verdicts={data.verdicts} />
 
         <footer className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-desk-line pt-1.5 text-2xs text-desk-dim">
           <span className="flex flex-wrap items-center gap-1.5">

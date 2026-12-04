@@ -6,17 +6,16 @@ import fx_config
 from process_fx_session import annotate_history
 
 
-def test_universe_is_the_seven_majors_plus_gold_with_secondary_assets_configured():
+def test_universe_is_seventeen_assets():
     symbols = [pair["symbol"] for pair in fx_config.PAIRS]
-    assert symbols == [
-        "EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "NZDUSD", "XAUUSD",
+    assert len(symbols) == 17
+    assert symbols[:7] == [
+        "EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF", "NZDUSD",
     ]
     assert [pair["symbol"] for pair in fx_config.FX_PAIRS] == symbols[:7]
     assert fx_config.PAIR_MAP["XAUUSD"]["cot"] == "GOLD"
     assert all(pair["secondary"] is False for pair in fx_config.PAIRS)
-    # Secondary assets are fully configured but stay off the main view.
-    assert {"XAGUSD", "CL", "BTCUSD", "ETHUSD"} <= set(fx_config.ASSET_MAP)
-    assert all(fx_config.ASSET_MAP[s]["secondary"] for s in ("XAGUSD", "CL", "BTCUSD", "ETHUSD"))
+    assert {"XAGUSD", "CL", "BTCUSD", "ETHUSD", "NG", "HG", "NAS100", "SP500", "UK100"} <= set(fx_config.ASSET_MAP)
     assert fx_config.FUTURES_SYMBOLS["EURUSD"] == "6E=F"
     assert fx_config.FUTURES_SYMBOLS["XAUUSD"] == "GC=F"
     assert fx_config.FUTURES_SYMBOLS["XAGUSD"] == "SI=F"
